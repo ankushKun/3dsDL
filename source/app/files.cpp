@@ -1052,13 +1052,18 @@ void App::browseFiles(const std::string &select)
         spec.title = current;
         spec.heading = current;
         spec.emptyText = "This folder is empty.";
-        spec.back = atRoot ? "Close" : "Back";
+        // B deselects before it leaves, so going back never drops a
+        // selection unseen.
+        spec.back = !marked.empty() ? "Deselect" : atRoot ? "Close" : "Back";
         spec.action = "Options";
         spec.actionKey = "Y";
         spec.actionKeys = KEY_Y;
-        spec.longPressKey = KEY_Y;
-        // A tap on an entry's icon marks it, as SELECT does.
-        spec.iconTapKey = KEY_SELECT;
+        // Holding an entry or tapping its icon selects it (issue #32), and
+        // while anything is selected a tap selects or deselects, as on
+        // phones. Touch reports KEY_TOUCH: SELECT also moves down a row.
+        spec.longPressKey = KEY_TOUCH;
+        spec.iconTapKey = KEY_TOUCH;
+        spec.tapKey = marked.empty() ? 0u : static_cast<u32>(KEY_TOUCH);
         // L opens Favourites and R stars the highlighted entry, as the top
         // screen's corners say.
         spec.extraKeys = KEY_SELECT | KEY_START | KEY_L | KEY_R;
@@ -1323,6 +1328,10 @@ void App::browseFiles(const std::string &select)
             reload = true;
             continue;
         }
+        if (result.key == KEY_B && !marked.empty()) {
+            marked.clear();
+            continue;
+        }
         if (result.key == KEY_B) {
             if (atRoot) {
                 return;
@@ -1334,7 +1343,7 @@ void App::browseFiles(const std::string &select)
             reload = true;
             continue;
         }
-        if (result.key == KEY_SELECT) {
+        if (result.key == KEY_SELECT || result.key == KEY_TOUCH) {
             // Marking only redraws the rows; the folder is not read again.
             if (onEntry) {
                 const auto at =
@@ -1344,8 +1353,12 @@ void App::browseFiles(const std::string &select)
                 } else {
                     marked.erase(at);
                 }
-                cursor = std::min(cursor + 1,
-                                  static_cast<int>(entries.size()) - 1);
+                // SELECT moves on, to select the next one with a press; a
+                // touch leaves the highlight on the row it touched.
+                if (result.key == KEY_SELECT) {
+                    cursor = std::min(cursor + 1,
+                                      static_cast<int>(entries.size()) - 1);
+                }
             }
             continue;
         }

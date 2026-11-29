@@ -3796,6 +3796,10 @@ ListResult runListQuietly(const ListSpec &spec, int &cursor, float *offset)
                 cursor = row;
                 return {spec.iconTapKey, cursor};
             }
+            if (row >= 0 && spec.tapKey != 0) {
+                cursor = row;
+                return {spec.tapKey, cursor};
+            }
             if (row >= 0 && row != cursor) {
                 // The first tap only highlights; the next one opens.
                 cursor = row;

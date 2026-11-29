@@ -49,7 +49,7 @@ curl -T game.cia -H 'X-Requested-With: 3dsDL' 'http://192.168.1.20/api/file?path
 
 Files browses the SD card. Tap a row to select it and tap again (or press <kbd>A</kbd>) to open it. Pictures fill the top screen, text and config files open in a line editor, ZIPs show their contents, CIAs (Azahar's compressed `.zcia` too) and tickets install, and anything else opens as hex.
 
-<kbd>Y</kbd> opens the options for an entry, or for the marked ones when it's on one of them. What the entry is for comes first (Install, Open, Extract, Edit), then the same two rows every time: Cut, Copy, Paste and Rename, then Select, Star, Info and Delete. What doesn't apply is dimmed in its place, so each one is always in the same spot. <kbd>R</kbd> or a tap on the folder's name at the top switches to the folder's options: New Folder, New File, Paste, Select All, Install (every CIA in the folder), Star, Info and Favourites; <kbd>START</kbd> opens them directly. <kbd>SELECT</kbd> or a tap on an entry's icon marks several entries. Paste shows how many items are waiting; a copy is pasted once. When names are already taken you answer once for all of them, or for each; a folder meeting a folder of the same name merges into it. Info adds up a folder or the marked items, and for a file has SHA-256 and Hex View. <kbd>X</kbd> (or Sort at the right of the folder's path) sorts by name, date, size or type, in either direction, and shows or hides hidden files. Folders always come before files, and sorting by size adds up each folder in the background.
+<kbd>Y</kbd> opens the options for an entry, or for the marked ones when it's on one of them. What the entry is for comes first (Install, Open, Extract, Edit), then the same two rows every time: Cut, Copy, Paste and Rename, then Select, Star, Info and Delete. What doesn't apply is dimmed in its place, so each one is always in the same spot. <kbd>R</kbd> or a tap on the folder's name at the top switches to the folder's options: New Folder, New File, Paste, Select All, Install (every CIA in the folder), Star, Info and Favourites; <kbd>START</kbd> opens them directly. Hold an entry, tap its icon or press <kbd>SELECT</kbd> to select it; while anything is selected a tap selects or deselects an entry, and <kbd>B</kbd> deselects them all. Paste shows how many items are waiting; a copy is pasted once. When names are already taken you answer once for all of them, or for each; a folder meeting a folder of the same name merges into it. Info adds up a folder or the marked items, and for a file has SHA-256 and Hex View. <kbd>X</kbd> (or Sort at the right of the folder's path) sorts by name, date, size or type, in either direction, and shows or hides hidden files. Folders always come before files, and sorting by size adds up each folder in the background.
 
 ## Titles
 
@@ -68,7 +68,7 @@ System titles never appear, so they can't be deleted from here.
 | Everywhere | <kbd>A</kbd> / <kbd>B</kbd> | Choose / back |
 | Home | <kbd>START</kbd> | Exit |
 | Lists | <kbd>L</kbd> / <kbd>R</kbd> | Page up / down |
-| Files | <kbd>X</kbd> / <kbd>Y</kbd> / <kbd>SELECT</kbd> / <kbd>START</kbd> | Sort / options / mark / folder options |
+| Files | <kbd>X</kbd> / <kbd>Y</kbd> / <kbd>SELECT</kbd> / <kbd>START</kbd> | Sort / options / select / folder options |
 | Options | <kbd>L</kbd> / <kbd>R</kbd> | The entry's / the folder's options |
 | Titles | <kbd>X</kbd> / <kbd>Y</kbd> | Sort / options for every title |
 | Text editor | <kbd>A</kbd> / <kbd>X</kbd> / <kbd>Y</kbd> / <kbd>START</kbd> | Edit line / new line / delete line / save |

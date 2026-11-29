@@ -496,6 +496,9 @@ struct ListSpec {
     u32 longPressKey = 0;
     // A tap on a row's icon reports this key with that row highlighted.
     u32 iconTapKey = 0;
+    // A tap anywhere on a row reports this key with that row highlighted,
+    // rather than highlighting it or opening it.
+    u32 tapKey = 0;
     // Draws the top screen for the highlighted item (index -1 when empty).
     std::function<void(int)> drawTop;
     // For lists that fill in while open: called every frame before drawing,

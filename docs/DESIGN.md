@@ -149,9 +149,10 @@ a job of its own, as Files does, pages with the D-pad only. Once a drag or a
 flick leaves the highlight out of view, the D-pad's first press takes a row in
 view: the top one moving down, the bottom one moving up. In every list a tap highlights a row and
 a tap on the highlighted row opens it. Selected rows turn light blue and their
-icon becomes a blue check; in Files a tap on a row's icon or SELECT selects
-it, and the words are Select, Deselect and Select All (the code calls these
-rows marked, as highlighted is the cursor's row). Options act on the row the
+icon becomes a blue check; in Files holding a row, a tap on its icon or SELECT
+selects it, and while anything is selected a tap selects or deselects a row
+and the left tab is B Deselect. The words are Select, Deselect and Select All
+(the code calls these rows marked, as highlighted is the cursor's row). Options act on the row the
 cursor is on, and on the whole selection when that row is selected. The scrollbar's column takes a drag: the thumb follows the stylus, and
 a touch on the track brings the thumb's middle there. A list that fills in
 while open keeps the row at the top of the view in place as rows arrive above
@@ -313,7 +314,7 @@ Menu takes over or it closes.
   at the ends; lists clip their rows with the scissor test. The text
   editor and hex view scroll from a drag anywhere on the touch screen
   outside their buttons, and pictures change with a sideways swipe.
-- **Long press** on a Files row opens its options.
+- **Long press** on a Files row selects it.
 
 In Azahar the busiest screens draw in under 2 ms of CPU a frame per screen.
 The console pass still has to confirm 60 frames a second on an Old 3DS,
