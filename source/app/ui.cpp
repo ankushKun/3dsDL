@@ -1099,7 +1099,8 @@ void enterScreen(const std::string &id)
 // can be driven without having focus. A line is "tap X Y" in bottom screen
 // pixels or "key NAME" (A, B, X, Y, L, R, START, SELECT, UP, DOWN, LEFT,
 // RIGHT). Each is held for a few frames, then released; "hold NAME FRAMES"
-// holds a key that long, to see what shows while it is down.
+// holds a key that long, to see what shows while it is down, and
+// "press X Y FRAMES" holds a touch, for a long press.
 namespace scripted {
 
 struct Step {
@@ -1148,12 +1149,19 @@ void readNew()
         char name[16] = {};
         unsigned x = 0;
         unsigned y = 0;
+        unsigned frames = 0;
         Step step;
         if (std::sscanf(line, "%15s %u %u", word, &x, &y) == 3 &&
             std::strcmp(word, "tap") == 0) {
             step.key = KEY_TOUCH;
             step.x = static_cast<u16>(x);
             step.y = static_cast<u16>(y);
+        } else if (std::sscanf(line, "%15s %u %u %u", word, &x, &y, &frames) == 4 &&
+                   std::strcmp(word, "press") == 0) {
+            step.key = KEY_TOUCH;
+            step.x = static_cast<u16>(x);
+            step.y = static_cast<u16>(y);
+            step.frames = static_cast<int>(std::min(frames, 600u));
         } else if (std::sscanf(line, "%15s %15s %u", word, name, &x) == 3 &&
                    std::strcmp(word, "hold") == 0) {
             step.key = keyNamed(name);

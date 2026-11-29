@@ -55,7 +55,7 @@ A Nintendo 3DS homebrew app (C++17, libctru, citro2d) that downloads files, inst
 
 ## Testing in Azahar
 
-- Azahar only takes taps while it has focus. A build with `THREEDSDL_EXTRA_DEFINES=-DTHREEDSDL_SCRIPTED_INPUT` also reads lines appended to `sdmc:/3ds/3dsDL/input.txt` (`tap X Y` in bottom-screen pixels, or `key A`, `key DOWN` and so on), so it can be driven in the background while screenshots come from the window.
+- Azahar only takes taps while it has focus. A build with `THREEDSDL_EXTRA_DEFINES=-DTHREEDSDL_SCRIPTED_INPUT` also reads lines appended to `sdmc:/3ds/3dsDL/input.txt` (`tap X Y` in bottom-screen pixels, `press X Y FRAMES` for a long press, or `key A`, `key DOWN` and so on), so it can be driven in the background while screenshots come from the window.
 - Azahar runs file Read, Write, SetSize and Close asynchronously, about a frame each, so time there follows the number of calls, not the bytes.
 
 ## Logs and crash reports
