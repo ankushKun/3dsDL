@@ -315,8 +315,14 @@ struct TempRoot {
     std::string path;
     TempRoot()
     {
-        char pattern[] = "/tmp/3dsdl-files-XXXXXX";
-        path = mkdtemp(pattern);
+        // In TMPDIR, which ignores case as FAT does (CI mounts one).
+        const char *base = std::getenv("TMPDIR");
+        std::string pattern = base != nullptr ? base : "/tmp";
+        if (pattern.back() != '/') {
+            pattern += '/';
+        }
+        pattern += "3dsdl-files-XXXXXX";
+        path = mkdtemp(&pattern[0]);
     }
     ~TempRoot()
     {
