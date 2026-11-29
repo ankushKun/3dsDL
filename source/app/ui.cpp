@@ -3678,17 +3678,38 @@ ListResult runListQuietly(const ListSpec &spec, int &cursor, float *offset)
         if (count > 0) {
             const int pageRows = std::max(1, static_cast<int>(viewport / Pitch) - 1);
             int target = cursor;
-            if (input.repeat & KEY_UP) {
-                target = cursor > 0 ? cursor - 1 : count - 1;
-            }
-            if (input.repeat & KEY_DOWN) {
-                target = cursor + 1 < count ? cursor + 1 : 0;
-            }
-            if (input.repeat & pageUpKeys) {
-                target = std::max(0, cursor - pageRows);
-            }
-            if (input.repeat & pageDownKeys) {
-                target = std::min(count - 1, cursor + pageRows);
+            // Rows dragged or flicked away from the highlight keep it out of
+            // view; then the first press takes a row in view instead of
+            // going back to it (issue #50): moving down, the top one, and
+            // moving up, the bottom one.
+            const float top = scroller.offset();
+            const bool away = cursor * Pitch >= top + viewport ||
+                              cursor * Pitch + RowHeight <= top;
+            const int firstShown = std::min(
+                count - 1, static_cast<int>(std::ceil(top / Pitch)));
+            const int lastShown = std::max(
+                firstShown,
+                std::min(count - 1,
+                         static_cast<int>((top + viewport) / Pitch) - 1));
+            const u32 upward = KEY_UP | pageUpKeys;
+            const u32 downward = KEY_DOWN | pageDownKeys;
+            if (away && (input.repeat & upward)) {
+                target = lastShown;
+            } else if (away && (input.repeat & downward)) {
+                target = firstShown;
+            } else {
+                if (input.repeat & KEY_UP) {
+                    target = cursor > 0 ? cursor - 1 : count - 1;
+                }
+                if (input.repeat & KEY_DOWN) {
+                    target = cursor + 1 < count ? cursor + 1 : 0;
+                }
+                if (input.repeat & pageUpKeys) {
+                    target = std::max(0, cursor - pageRows);
+                }
+                if (input.repeat & pageDownKeys) {
+                    target = std::min(count - 1, cursor + pageRows);
+                }
             }
             if (target != cursor) {
                 cursor = target;

@@ -145,7 +145,9 @@ A recessed panel holds rows 27 px tall on a 31 px pitch: white pills with a
 17 px icon, the name and a right-aligned size or badge, with a small gold
 star before it on Files' favourites. Six rows fit; the D-pad's left and
 right, L/R and the counter page through the rest. A list that gives L or R
-a job of its own, as Files does, pages with the D-pad only. In every list a tap highlights a row and
+a job of its own, as Files does, pages with the D-pad only. Once a drag or a
+flick leaves the highlight out of view, the D-pad's first press takes a row in
+view: the top one moving down, the bottom one moving up. In every list a tap highlights a row and
 a tap on the highlighted row opens it. Selected rows turn light blue and their
 icon becomes a blue check; in Files a tap on a row's icon or SELECT selects
 it, and the words are Select, Deselect and Select All (the code calls these
