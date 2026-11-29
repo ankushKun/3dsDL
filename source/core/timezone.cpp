@@ -14,7 +14,7 @@ const std::vector<Zone> &zones()
         {-570, "Marquesas Islands"},
         {-540, "Alaska"},
         {-480, "Pacific Time (US, Canada)"},
-        {-420, "Mountain Time (US, Canada)"},
+        {-420, "Mountain Time (US, Canada), Yukon, Arizona"},
         {-360, "Central Time (US, Canada), Mexico City"},
         {-300, "Eastern Time (US, Canada), Colombia, Peru"},
         {-240, "Atlantic Time, Venezuela, Bolivia"},
