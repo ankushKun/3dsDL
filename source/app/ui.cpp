@@ -1849,14 +1849,9 @@ void drawStatusBar()
     std::snprintf(clock, sizeof(clock), "%d/%d (%s)  %d:%02d",
                   parts.tm_mon + 1, parts.tm_mday, Days[parts.tm_wday % 7],
                   parts.tm_hour, parts.tm_min);
-    // The battery widens from its 25 px only as far as "100" needs in the
-    // font at hand, which runs wider on the console than in Azahar. The
-    // clock ends 7 px before it.
-    constexpr float NumberScale = 0.32f; // the connection pill's
-    constexpr float FillMargin = 3;      // from the case's edge
-    const float batteryWidth =
-        std::max(25.0f, std::ceil(textWidth("100", NumberScale)) + 2 * FillMargin);
-    const Rect battery = {396 - batteryWidth, 3, batteryWidth, 13};
+    // HOME Menu's battery, 25 by 13, with the clock ending 7 px before it.
+    constexpr float FillMargin = 3; // from the case's edge
+    const Rect battery = {371, 3, 25, 13};
     const float clockRight = battery.x - 7;
     drawText(clock, clockRight, 1, 0.4f, color::rgb(0x323232), C2D_AlignRight);
 
@@ -1905,17 +1900,30 @@ void drawStatusBar()
     if (!known) {
         return;
     }
-    // Dark on the white, white over a blue or red bar; orange is light
-    // enough for the dark.
+    // The number in 3 by 5 pixel digits: the system font drawn this small
+    // came out as blots on the console, taller than the bar. White when it
+    // sits wholly on a blue or red bar, dark otherwise, which also reads on
+    // blue and orange: a digit split between the two read as another.
+    static constexpr uint8_t Digits[10][5] = {
+        {7, 5, 5, 5, 7}, {2, 6, 2, 2, 7}, {7, 1, 7, 4, 7}, {7, 1, 7, 1, 7},
+        {5, 5, 7, 1, 1}, {7, 4, 7, 1, 7}, {7, 4, 7, 5, 7}, {7, 1, 1, 1, 1},
+        {7, 5, 7, 5, 7}, {7, 5, 7, 1, 7}};
     const std::string number = std::to_string(status.percent);
-    const float x =
-        std::round(battery.x + (battery.w - textWidth(number, NumberScale)) / 2);
-    const float y = battery.y + (battery.h - lineHeight(NumberScale)) / 2 + 1;
-    drawText(number, x, y, NumberScale, color::rgb(0x323232));
-    if (filled > 0 && !status.charging) {
-        clip(bar);
-        drawText(number, x, y, NumberScale, color::rgb(0xFFFFFF));
-        unclip();
+    const float numberWidth = 4.0f * number.size() - 1;
+    float x = bar.x + (room - numberWidth) / 2; // whole: both are odd
+    const float top = bar.y + 1;
+    const bool onBar = !status.charging && x + numberWidth <= bar.x + filled;
+    const u32 ink = onBar ? color::rgb(0xFFFFFF) : color::rgb(0x323232);
+    for (const char digit : number) {
+        const uint8_t *rows = Digits[digit - '0'];
+        for (int row = 0; row < 5; ++row) {
+            for (int column = 0; column < 3; ++column) {
+                if ((rows[row] >> (2 - column) & 1) != 0) {
+                    rect(x + column, top + row, 1, 1, ink);
+                }
+            }
+        }
+        x += 4;
     }
 }
 
