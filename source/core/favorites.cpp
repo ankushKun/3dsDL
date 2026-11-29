@@ -43,6 +43,15 @@ bool toggle(std::vector<std::string> &list, const std::string &path)
     return true;
 }
 
+bool set(std::vector<std::string> &list, const std::string &path, bool on)
+{
+    if (contains(list, path) == on) {
+        return false;
+    }
+    toggle(list, path);
+    return true;
+}
+
 bool moved(std::vector<std::string> &list, const std::string &from,
            const std::string &to)
 {

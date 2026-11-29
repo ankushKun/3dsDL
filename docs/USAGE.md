@@ -35,6 +35,7 @@ The page is also a file browser for the SD card, with no FTP app needed: the SD 
 - select several entries with Shift and Cmd or Ctrl clicks, a box drawn with the mouse, or a long press on a phone;
 - move or copy them with **Move To** and **Copy To**, which pick the folder in columns, by dragging them onto a folder (hold Option, or Ctrl on Windows, to copy), or with cut, copy and paste on the keyboard. When names are already taken the page asks once: **Skip**, **Keep Both**, or **Replace**, which merges a folder into one of the same name;
 - make folders, rename and delete, one entry or several at once;
+- star a folder or file to add it to Files' favourites, with the star beside the folder's name, **Star** in its actions, or the right-click menu. Starred entries carry a gold star and are listed in the sidebar;
 - send CIAs to the console to install. With **Offer to install CIAs** ticked, the console asks once a batch of uploads finishes.
 
 The page follows the console: the status under 3dsDL's name says when it is waiting for you to choose on the 3DS, installing or downloading, and how that ended. A CIA or homebrew shows its real icon, title, title ID and version. There are icon and list views, sorting by name, kind, size or date, search, hidden files, a picture viewer, keyboard shortcuts on a computer, and a warning before you change `boot.firm`, `luma` or `Nintendo 3DS`.

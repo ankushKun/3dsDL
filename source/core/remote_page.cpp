@@ -42,7 +42,7 @@ const char *const PageStart = R"PAGE(<!doctype html><html lang="en"><head><meta 
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#e9e1a8">
 <link rel="icon" type="image/png" href="data:image/png;base64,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"><title>3dsDL</title><style>
-:root{color-scheme:light;--ink:#4f493b;--soft:#665e47;--text:#141414;--blue:#1c93c2;--deep:#0f6f96;--recess:#d9d3a0;--dots:#b0a66e;--good:#3fa65a;--bad:#e0301a;--red:#b8240d;--warn:#e69614;--cream:#fffdf4;--card:linear-gradient(#fffdf4,#f4efd8);--line:#d6cc8f;--tag:#3f7a91;--pick:#fff3c4;--ring:#e2ad3a;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.2,.9,.3,1.25)}
+:root{color-scheme:light;--ink:#4f493b;--soft:#665e47;--text:#141414;--blue:#1c93c2;--deep:#0f6f96;--recess:#d9d3a0;--dots:#b0a66e;--good:#3fa65a;--bad:#e0301a;--red:#b8240d;--warn:#e69614;--cream:#fffdf4;--card:linear-gradient(#fffdf4,#f4efd8);--line:#d6cc8f;--tag:#3f7a91;--pick:#fff3c4;--ring:#e2ad3a;--star:#f2b21b;--starline:#c4840c;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.2,.9,.3,1.25)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{background:#f0e694}
 body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(#f2ebb2,#f0e694);color:var(--ink)}
@@ -109,6 +109,13 @@ body.gated .places .i{color:#b0a77f}
 /* Toolbars and buttons */
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:62px;padding:14px 18px;border-bottom:1px dotted var(--dots)}
 .bar h1{margin:0 6px 0 4px;font-size:20px;font-weight:750;color:var(--text);letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.starbtn{width:34px;height:34px;flex:none;margin-left:-6px;border:0;border-radius:50%;background:none;color:#8a8166;display:grid;place-items:center;cursor:pointer;transition:background .15s,transform .12s var(--ease)}
+.starbtn .i{width:20px;height:20px;transition:fill .15s,stroke .15s}
+.starbtn:hover{background:#0000000d;color:var(--ink)}
+.starbtn:active{transform:scale(.9)}
+.starbtn[aria-pressed=true] .i,.fav{fill:var(--star);stroke:var(--starline)}
+.fav{width:14px;height:14px;stroke-width:1.5}
+.grid .fav{position:absolute;top:8px;right:8px;width:16px;height:16px}
 .grow{flex:1}
 .brk{display:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border:1px solid #8f8659;border-radius:10px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--ink);background:linear-gradient(#fefcf5,#e0dccb);cursor:pointer;white-space:nowrap;position:relative;text-decoration:none;transition:transform .12s var(--ease),background .2s;box-shadow:inset 0 1px 0 #fff8,0 1px 2px #0001}
@@ -389,7 +396,7 @@ body.drawer .scrim{display:block;position:fixed;inset:0;z-index:45;background:#2
 .bar h1{flex:1;font-size:19px}
 .bar .grow{display:none}
 .brk{display:block;flex-basis:100%;height:0;order:5}
-.nav2{order:1}.bar h1{order:2}#mkdir{order:3}#upbtn{order:4;width:38px;padding:0}#upbtn .word{display:none}
+.nav2{order:1}.bar h1,#starbtn{order:2}#mkdir{order:3}#upbtn{order:4;width:38px;padding:0}#upbtn .word{display:none}
 .search{order:6;flex:1 1 120px;min-width:0}.views{order:7}#sortbtn{order:8;padding:0 10px}
 .body{padding:10px 8px}
 .pane{padding:6px}
@@ -440,7 +447,7 @@ const char *const PageEnd = R"PAGE(<form method="post" action="/send" class="wel
 </section>
 <section class="view" id="files" hidden>
 <header class="bar"><div class="seg tool nav2"><button type="button" id="back" aria-label="Back"></button><button type="button" id="fwd" aria-label="Forward"></button><button type="button" id="up" aria-label="Enclosing Folder" title="Enclosing Folder"></button></div>
-<h1 id="title">SD Card</h1><span class="grow"></span>
+<h1 id="title">SD Card</h1><button type="button" class="starbtn tool" id="starbtn" aria-pressed="false" hidden></button><span class="grow"></span>
 <div class="seg tool views" role="group" aria-label="View"><button type="button" id="asgrid" aria-label="Icons"></button><button type="button" id="aslist" aria-label="List"></button></div>
 <button class="btn tool" id="sortbtn" aria-haspopup="menu"></button>
 <label class="search tool"><input type="search" id="filter" autocomplete="off" aria-label="Search this folder"></label>
@@ -528,7 +535,7 @@ const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 7a1.8 
 const CUBE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8M12 12v8"/></svg>';
 for (const img of $$('.logoimg')) img.src = document.querySelector('link[rel=icon]').href;
 for (const a of $$('#ext a')) a.insertAdjacentHTML('beforeend', svg('out'));
-for (const [id, name] of [['back', 'left'], ['fwd', 'right'], ['up', 'upward'], ['asgrid', 'grid'], ['aslist', 'list'], ['mkdir', 'folderplus'], ['menubtn', 'panel'], ['vclose', 'x'], ['eclose', 'x'], ['vprev', 'left'], ['vnext', 'right']]) $('#' + id).innerHTML = svg(name);
+for (const [id, name] of [['back', 'left'], ['fwd', 'right'], ['up', 'upward'], ['asgrid', 'grid'], ['aslist', 'list'], ['mkdir', 'folderplus'], ['starbtn', 'star'], ['menubtn', 'panel'], ['vclose', 'x'], ['eclose', 'x'], ['vprev', 'left'], ['vnext', 'right']]) $('#' + id).innerHTML = svg(name);
 $('#upbtn').insertAdjacentHTML('afterbegin', svg('upload') + '<span class="word">Upload</span>');
 $('#pmkdir').innerHTML = svg('folderplus') + 'New Folder';
 $('.search').insertAdjacentHTML('afterbegin', svg('search'));
@@ -856,24 +863,47 @@ $('#up').onclick = () => { if (F.cwd !== '/') go(parent(F.cwd)); };
 $('#menubtn').onclick = () => document.body.classList.toggle('drawer');
 $('#scrim').onclick = () => document.body.classList.remove('drawer');
 // The sidebar's folders and Files' favourites, asked for once the 3DS lets
-// this device see its files. A file opens its folder with it selected.
-const PL = {asked: false};
+// this device see its files, and answered again by each star. A file opens
+// its folder with it selected.
+const PL = {asked: false, favs: new Set(), n: 0};
+const starred = path => PL.favs.has(path.toLowerCase());
 async function places() {
   if (PL.asked) return;
   PL.asked = true;
-  let j;
-  try { j = await api('GET', '/api/places', undefined, 2); } catch (e) { PL.asked = false; return; }
-  // A favourite shows what it is, and its folder when another has its name.
+  try { showPlaces(await api('GET', '/api/places', undefined, 2)); } catch (e) { PL.asked = false; }
+}
+function showPlaces(j) {
+  // A favourite already among the places is listed once. It shows what it
+  // is, and its folder when another has its name.
+  const listed = new Set(['/', ...j.places.map(p => p.path.toLowerCase())]);
+  const favs = j.favorites.filter(p => !listed.has(p.path.toLowerCase()));
   const named = new Map();
-  for (const p of j.favorites) named.set(p.name.toLowerCase(), (named.get(p.name.toLowerCase()) || 0) + 1);
+  for (const p of favs) named.set(p.name.toLowerCase(), (named.get(p.name.toLowerCase()) || 0) + 1);
   const row = (p, picture, where) => '<a href="#files:' + enc(p.dir ? p.path : parent(p.path)) + '" data-place="' + esc(p.path) + '"' + (p.dir ? ' data-drop="' + esc(p.path) + '"' : ' data-file="1"') +
     (where === undefined ? '' : ' title="' + esc(p.path) + '"') + '>' + picture + '<span>' + esc(p.name) + '</span>' + (where ? '<small>' + esc(where) + '</small>' : '') + '</a>';
   const root = $('#places').firstElementChild.outerHTML;
   $('#places').innerHTML = root + j.places.map(p => row(p, svg('folder'))).join('');
-  $('#favs').innerHTML = j.favorites.map(p => row(p, glyph(p), named.get(p.name.toLowerCase()) > 1 ? folderName(parent(p.path)) : '')).join('');
-  $('#favgroup').hidden = !j.favorites.length;
+  $('#favs').innerHTML = favs.map(p => row(p, glyph(p), named.get(p.name.toLowerCase()) > 1 ? folderName(parent(p.path)) : '')).join('');
+  $('#favgroup').hidden = !favs.length;
+  PL.favs = new Set(j.favorites.map(p => p.path.toLowerCase()));
+  PL.n++;
+  stars();
   sideMarks();
 }
+// The rows' stars, the folder's star and the details follow the favourites.
+function stars() {
+  for (const [path, node] of F.nodes || []) {
+    const mark = node.querySelector('.fav');
+    if (starred(path) === !!mark) continue;
+    if (mark) mark.remove(); else node.querySelector('.nm').insertAdjacentHTML('afterend', svg('star', 'fav'));
+  }
+  titles();
+  detail();
+}
+async function star(path, on) {
+  try { showPlaces(await api('POST', '/api/favorite', {path, on: on ? 1 : 0})); } catch (e) { fail(e); }
+}
+$('#starbtn').onclick = () => star(F.cwd, !starred(F.cwd));
 $('#side').addEventListener('click', e => {
   if (e.target.closest('a')) document.body.classList.remove('drawer');
   const a = e.target.closest('[data-file]');
@@ -1068,6 +1098,11 @@ function titles() {
   $('#back').disabled = N.at <= 0;
   $('#fwd').disabled = N.at >= N.stack.length - 1;
   $('#up').disabled = F.cwd === '/';
+  const b = $('#starbtn'), on = starred(F.cwd), label = on ? 'Unstar' : 'Star';
+  b.hidden = F.cwd === '/';
+  b.setAttribute('aria-pressed', on);
+  b.setAttribute('aria-label', label);
+  b.title = label;
 }
 let watcher = null;
 function render(animate) {
@@ -1092,7 +1127,7 @@ function render(animate) {
     if (e.dir) node.dataset.drop = path;
     node.draggable = fine.matches;
     node.innerHTML = '<input type="checkbox" class="pick" tabindex="-1" aria-label="Select ' + esc(e.name) + '"><span class="main">' + glyph(e) + '<span class="nm">' + highlight(e.name) +
-      '</span></span><span class="kd">' + esc(kindOf(e)) + '</span><span class="sz">' + (e.dir ? '' : esc(size(e.size))) + '</span><span class="dt">' + esc(when(e.time)) +
+      '</span>' + (starred(path) ? svg('star', 'fav') : '') + '</span><span class="kd">' + esc(kindOf(e)) + '</span><span class="sz">' + (e.dir ? '' : esc(size(e.size))) + '</span><span class="dt">' + esc(when(e.time)) +
       '</span><span class="mt">' + esc(e.dir ? 'Folder' : size(e.size)) + '</span>';
     node.entry = e;
     box.append(node);
@@ -1226,13 +1261,14 @@ function actionsFor(paths) {
   add('Move To...', 'move', () => pickFolder(paths, false), {id: 'move'});
   add('Copy To...', 'copy', () => pickFolder(paths, true), {id: 'copyto'});
   if (one) add('Copy Path', 'link', () => copyText(p));
+  if (one) add(starred(p) ? 'Unstar' : 'Star', 'star', () => star(p, !starred(p)), {id: 'star'});
   add('Delete', 'trash', () => remove(paths), {red: true, id: 'delete'});
   return list;
 }
 // The details of the selection, or of the folder: in the column on the
 // right, or in a sheet where there is no room for it.
 function fillPanel(box, paths, close) {
-  const key = paths.join('\n') + '|' + F.cwd + '|' + F.renders + '|' + !!F.clip;
+  const key = paths.join('\n') + '|' + F.cwd + '|' + F.renders + '|' + !!F.clip + '|' + PL.n;
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.textContent = '';

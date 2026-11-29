@@ -84,10 +84,17 @@ struct Place {
 
 struct FileSharing {
     std::string root; // "sdmc:"
-    // Folders the page offers in its sidebar, and Files' favourites. Those
-    // not there when the page asks are left out.
+    // Folders the page offers in its sidebar. Those not there when the page
+    // asks are left out.
     std::vector<Place> places;
-    std::vector<Place> favorites;
+    // Files' favourites as settings.ini keeps them ("sdmc:/3ds/" for a
+    // folder, "sdmc:/a.cia" for a file), asked for on the server's thread
+    // each time the page lists its places; those not there are left out.
+    // Unset lists none.
+    std::function<std::vector<std::string>()> favorites;
+    // Adds a favourite in that form (on) or takes it off, on the server's
+    // thread, for the page's star. Unset turns the star away.
+    std::function<void(const std::string &favorite, bool on)> star;
     // Whether the device at an address may use the files. When ask is set
     // and the device is unknown, the console asks and the answer is Pending
     // until it is given; without ask an unknown device is Unknown. device

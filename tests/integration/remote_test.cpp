@@ -1,5 +1,6 @@
 #include "../check.hpp"
 
+#include "favorites.hpp"
 #include "file_ops.hpp"
 #include "fs_util.hpp"
 #include "remote_server.hpp"
@@ -483,7 +484,9 @@ TEST("remote server: copies and moves ask before taking a name, and folders merg
     net::FileSharing sharing;
     sharing.root = root.path;
     sharing.places = {{"Downloads", root.path + "/a"}, {"gone", root.path + "/gone"}};
-    sharing.favorites = {{"x.txt", root.path + "/b/x.txt"}};
+    sharing.favorites = [&root]() {
+        return std::vector<std::string>{root.path + "/b/x.txt", root.path + "/gone/"};
+    };
     net::Receiver receiver;
     std::string error;
     CHECK(receiver.open(0, 0, 0, error));
@@ -529,6 +532,53 @@ TEST("remote server: copies and moves ask before taking a name, and folders merg
     CHECK(fs::fileExists(root.path + "/b/x.txt"));
     CHECK(startsWith(post(port, "/api/move", "from=%2Fb&to=%2Fb%2Fapp%2Fb&clash=keep"),
                      "HTTP/1.1 409"));
+}
+
+TEST("remote server: the page's star adds and takes off Files' favourites")
+{
+    TempRoot root;
+    CHECK(fs::makeDirectories(root.path + "/Games/"));
+    CHECK(fs::writeFile(root.path + "/a.cia", "cia"));
+    std::mutex lock;
+    std::vector<std::string> list;
+    net::FileSharing sharing;
+    sharing.root = root.path;
+    sharing.favorites = [&]() {
+        std::lock_guard<std::mutex> hold(lock);
+        return list;
+    };
+    sharing.star = [&](const std::string &favorite, bool on) {
+        std::lock_guard<std::mutex> hold(lock);
+        favorites::set(list, favorite, on);
+    };
+    net::Receiver receiver;
+    std::string error;
+    CHECK(receiver.open(0, 0, 0, error));
+    receiver.shareFiles(sharing);
+    Serving serving(receiver);
+    const unsigned short port = receiver.webPort();
+
+    // A folder is named as Files names it, and the answer is the new list.
+    CHECK(bodyOf(post(port, "/api/favorite", "path=%2FGames&on=1")) ==
+          "{\"places\":[],\"favorites\":[{\"name\":\"Games\",\"path\":\"/Games\",\"dir\":true}]}");
+    CHECK(bodyOf(post(port, "/api/favorite", "path=%2Fa.cia&on=1")) ==
+          "{\"places\":[],\"favorites\":[{\"name\":\"Games\",\"path\":\"/Games\",\"dir\":true},"
+          "{\"name\":\"a.cia\",\"path\":\"/a.cia\",\"dir\":false}]}");
+    {
+        std::lock_guard<std::mutex> hold(lock);
+        CHECK((list == std::vector<std::string>{root.path + "/Games/", root.path + "/a.cia"}));
+    }
+    // Asking twice changes nothing; off takes it off, whatever the case.
+    CHECK(startsWith(post(port, "/api/favorite", "path=%2FGames&on=1"), "HTTP/1.1 200"));
+    CHECK(bodyOf(post(port, "/api/favorite", "path=%2FGAMES&on=0")) ==
+          "{\"places\":[],\"favorites\":[{\"name\":\"a.cia\",\"path\":\"/a.cia\",\"dir\":false}]}");
+    // The card itself and what is not there are turned away.
+    CHECK(startsWith(post(port, "/api/favorite", "path=%2F&on=1"), "HTTP/1.1 400"));
+    CHECK(startsWith(post(port, "/api/favorite", "path=%2Fnone&on=1"), "HTTP/1.1 404"));
+    {
+        std::lock_guard<std::mutex> hold(lock);
+        CHECK((list == std::vector<std::string>{root.path + "/a.cia"}));
+    }
 }
 
 TEST("remote server: uploads wait in the staging folder, then take their place")

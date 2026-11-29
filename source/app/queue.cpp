@@ -4,6 +4,7 @@
 #include "awake.hpp"
 #include "cia.hpp"
 #include "crash.hpp"
+#include "favorites.hpp"
 #include "fetch.hpp"
 #include "file_ops.hpp"
 #include "finalize.hpp"
@@ -132,6 +133,11 @@ struct ReceiveJob {
     std::deque<net::Transfer> reports;
     std::deque<std::string> changed;
     net::ConsoleStatus status;
+    // Files' favourites as the page sees them, and the stars it gave that
+    // the screen has yet to put in the settings, which the listener never
+    // touches.
+    std::vector<std::string> pageFavorites;
+    std::vector<std::pair<std::string, bool>> pageStars;
 
     ReceiveJob() { LightLock_Init(&lock); }
 
@@ -308,6 +314,40 @@ struct ReceiveJob {
         newReports.swap(reports);
         newChanges.swap(changed);
         LightLock_Unlock(&lock);
+    }
+
+    // Runs on the listener's thread.
+    std::vector<std::string> favoritesNow()
+    {
+        LightLock_Lock(&lock);
+        const std::vector<std::string> copy = pageFavorites;
+        LightLock_Unlock(&lock);
+        return copy;
+    }
+
+    // Runs on the listener's thread.
+    void star(const std::string &favorite, bool on)
+    {
+        LightLock_Lock(&lock);
+        favorites::set(pageFavorites, favorite, on);
+        pageStars.push_back({favorite, on});
+        LightLock_Unlock(&lock);
+    }
+
+    // Puts the page's stars in list, the settings' favourites, and shows the
+    // page list as it is now, with what Files starred meanwhile. True when
+    // the page changed it.
+    bool syncFavorites(std::vector<std::string> &list)
+    {
+        LightLock_Lock(&lock);
+        bool starred = false;
+        for (const auto &asked : pageStars) {
+            starred |= favorites::set(list, asked.first, asked.second);
+        }
+        pageStars.clear();
+        pageFavorites = list;
+        LightLock_Unlock(&lock);
+        return starred;
     }
 };
 
@@ -1146,8 +1186,8 @@ void App::receiveScreen()
     }
     net::FileSharing sharing;
     sharing.root = "sdmc:";
-    // The page's sidebar: the Download Folder, the usual homebrew folders
-    // and Files' favourites, each once.
+    // The page's sidebar: the Download Folder and the usual homebrew
+    // folders, each once, then Files' favourites.
     std::set<std::string> listed;
     const auto place = [&](std::vector<net::Place> &into, std::string path) {
         while (path.size() > 6 && path.back() == '/') {
@@ -1164,9 +1204,11 @@ void App::receiveScreen()
     for (const char *folder : {"sdmc:/3ds", "sdmc:/cias", "sdmc:/3ds/Checkpoint"}) {
         place(sharing.places, folder);
     }
-    for (const std::string &favorite : settings_.favorites) {
-        place(sharing.favorites, favorite);
-    }
+    job.pageFavorites = settings_.favorites;
+    sharing.favorites = [&job]() { return job.favoritesNow(); };
+    sharing.star = [&job](const std::string &favorite, bool on) {
+        job.star(favorite, on);
+    };
     job.self = localAddress();
     for (const KnownDevice &device : settings_.devices) {
         job.knownKeys.insert(device.key);
@@ -1272,6 +1314,9 @@ void App::receiveScreen()
         std::deque<net::Transfer> reports;
         std::deque<std::string> changes;
         job.takeReports(reports, changes);
+        if (job.syncFavorites(settings_.favorites)) {
+            persistSettings();
+        }
         const int64_t now = clockNow();
         for (const net::Transfer &report : reports) {
             // A batch is measured as one, so its speed and time left carry

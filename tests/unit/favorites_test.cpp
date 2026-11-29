@@ -21,6 +21,17 @@ TEST("favorites: toggling adds at the end and takes out")
     CHECK((list == List{"sdmc:/3ds/FBI.3dsx"}));
 }
 
+TEST("favorites: the page's star sets one, however often it asks")
+{
+    List list = {"sdmc:/3ds/"};
+    CHECK(favorites::set(list, "sdmc:/cias/", true));
+    CHECK(!favorites::set(list, "sdmc:/CIAS/", true));
+    CHECK((list == List{"sdmc:/3ds/", "sdmc:/cias/"}));
+    CHECK(favorites::set(list, "sdmc:/3DS/", false));
+    CHECK(!favorites::set(list, "sdmc:/3ds/", false));
+    CHECK((list == List{"sdmc:/cias/"}));
+}
+
 TEST("favorites: case does not matter, as on FAT")
 {
     List list = {"sdmc:/cias/Sub/"};

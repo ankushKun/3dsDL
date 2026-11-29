@@ -13,6 +13,9 @@ std::string key(const std::string &path);
 bool contains(const std::vector<std::string> &list, const std::string &path);
 // Adds path, or takes it out when it is there. True when it was added.
 bool toggle(std::vector<std::string> &list, const std::string &path);
+// Adds path (on) or takes it out, as the page's star asks. True when the
+// list changed.
+bool set(std::vector<std::string> &list, const std::string &path, bool on);
 // After the entry at from was renamed or moved to to (entry paths, without
 // a trailing '/'), its favourite and those inside it follow. True when any
 // changed.
