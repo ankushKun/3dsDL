@@ -6,11 +6,12 @@
 - [x] Replace the inherited console UI with Citro2D.
 - [x] Add URL confirmation and file-conflict dialogs.
 - [x] Add touch and button navigation.
-- [ ] Verify camera orientation, colors, and QR decoding on hardware.
-- [ ] Verify the interface on New and Old Nintendo 3DS hardware.
+- [x] Verify camera orientation, colors, and QR decoding on hardware.
+- [x] Verify the interface on New Nintendo 3DS hardware.
+- [ ] Verify the interface on Old Nintendo 3DS hardware.
 
-Both hardware checks moved into the 1.0 hardware pass, which now has a written
-plan in [docs/HARDWARE.md](docs/HARDWARE.md).
+The Old 3DS check is part of the 1.0 hardware pass, which has a written plan
+in [docs/HARDWARE.md](docs/HARDWARE.md).
 
 ## 0.3: Download quality of life
 
@@ -48,12 +49,12 @@ from Colby Shores' measurements in
       service, with INSTALL & DELETE, a version check before replacing a
       newer title, seeds for newer games, and LAUNCH afterwards.
 - [x] A Files screen that lists files as well as folders, with CIA details.
-- [ ] Hardware pass for installing (items 29 to 36 in
+- [x] Hardware pass for installing on a New 3DS (items 29 to 36 in
       [docs/HARDWARE.md](docs/HARDWARE.md)).
 
-FBI is no longer maintained, so 3dsDL is taking over its job of installing
-what it downloads. The longer plan, including a full file manager and title
-management, is in [docs/INSTALLER-PLAN.md](docs/INSTALLER-PLAN.md).
+FBI has had no release since 2.6.1 in 2024, so 3dsDL is taking over its
+job of installing what it downloads. The longer plan, including a full file
+manager and title management, is in [docs/INSTALLER-PLAN.md](docs/INSTALLER-PLAN.md).
 
 ## 0.6: A file manager and the System Look
 
@@ -68,9 +69,9 @@ management, is in [docs/INSTALLER-PLAN.md](docs/INSTALLER-PLAN.md).
 - [x] Every screen redrawn in the style of the system applets (System
       Settings, Data Management), with touch scrolling that flicks. See
       [docs/DESIGN.md](docs/DESIGN.md).
-- [ ] Hardware pass for Files (items 37 to 44 in
-      [docs/HARDWARE.md](docs/HARDWARE.md)), and 60 frames a second on an
-      Old 3DS with the new interface.
+- [x] Hardware pass for Files on a New 3DS (items 37 to 44 in
+      [docs/HARDWARE.md](docs/HARDWARE.md)).
+- [ ] 60 frames a second on an Old 3DS with the new interface.
 
 ## 0.7: Software updates
 
@@ -81,7 +82,7 @@ management, is in [docs/INSTALLER-PLAN.md](docs/INSTALLER-PLAN.md).
 - [x] Update in place, checked against the release's `3dsDL.sha256`: the
       CIA installs over itself and restarts, the `.3dsx` replaces the file
       the Homebrew Launcher started.
-- [ ] Hardware pass for updating both builds on a console.
+- [x] Hardware pass for updating both builds on a console.
 
 ## 0.7: Titles and their data
 
@@ -93,7 +94,7 @@ management, is in [docs/INSTALLER-PLAN.md](docs/INSTALLER-PLAN.md).
 - [x] Clean Up: unfinished installs that make reinstalls fail, and unused
       tickets.
 - [x] Seeds from a seeddb.bin, only for installed games.
-- [ ] Hardware pass (items 45 to 52 in [docs/HARDWARE.md](docs/HARDWARE.md)).
+- [x] Hardware pass on a New 3DS (items 45 to 52 in [docs/HARDWARE.md](docs/HARDWARE.md)).
 - System save data is left out on purpose: deleting it is the classic way
   to break a console, and Checkpoint covers saves.
 
@@ -108,7 +109,7 @@ management, is in [docs/INSTALLER-PLAN.md](docs/INSTALLER-PLAN.md).
       the install service with nothing saved.
 - [x] SHA-256 of any file in Files, checked against a .sha256 list next to
       it.
-- [ ] Hardware pass (items 53 to 58 in [docs/HARDWARE.md](docs/HARDWARE.md)).
+- [x] Hardware pass on a New 3DS (items 53 to 58 in [docs/HARDWARE.md](docs/HARDWARE.md)).
 
 ## 0.7: Saves, tickets and polish
 
@@ -121,7 +122,7 @@ management, is in [docs/INSTALLER-PLAN.md](docs/INSTALLER-PLAN.md).
 - [x] History names downloads that never finished after the file the
       server named.
 - [x] Interface sounds, made in code, with a switch in Other Settings.
-- [ ] Hardware pass (items 59 to 66 in [docs/HARDWARE.md](docs/HARDWARE.md)).
+- [x] Hardware pass on a New 3DS (items 59 to 66 in [docs/HARDWARE.md](docs/HARDWARE.md)).
 - DSiWare saves, DS game cards and GBA Virtual Console saves are left to
   Checkpoint for now; they need different routes.
 
@@ -156,17 +157,21 @@ management, is in [docs/INSTALLER-PLAN.md](docs/INSTALLER-PLAN.md).
       about names taken; 7z, RAR and tar archives; .zcia installs; work
       goes on with the lid closed; websites can send to a folder; log.txt
       for bug reports.
-- [ ] Hardware pass (items 58a to 58f in [docs/HARDWARE.md](docs/HARDWARE.md)).
-      Partly done on 2026-10-20: see the results there. Multicast works,
-      so 3ds.local does.
+- [x] 0.10.0: Titles is one list with a page for each title; Files'
+      options are one sheet; the notification LED shows how work is going
+      with the lid closed; Google Drive links; Always Allow for a browser;
+      faster connections; hold to select in Files; stars from the page;
+      the battery's percentage.
+- [x] Hardware pass on a New 3DS (items 58a to 58f in
+      [docs/HARDWARE.md](docs/HARDWARE.md)).
 
 ## 1.0: Stable release
 
 - [x] Host-side URL and filename tests.
 - [x] Redirect, TLS, chunked-transfer, cancellation, and SD failure tests.
 - [ ] New/Old 3DS hardware compatibility matrix. The checklist and matrix are
-      ready in [docs/HARDWARE.md](docs/HARDWARE.md) and need runs on real
-      consoles.
+      ready in [docs/HARDWARE.md](docs/HARDWARE.md); the New 3DS is done,
+      and an Old 3DS or 2DS still needs a run.
 - [x] Reproducible CI builds, checksums, and release artifacts. The 3DSX is
       reproducible byte for byte. The CIA is too, apart from the ticket ID,
       title key and content ID that makerom randomises on every run.
