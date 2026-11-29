@@ -33,6 +33,7 @@ bool closing = false;
 bool onBottom = false;
 uint64_t startTime = 0;
 bool ptmu = false;
+bool mcuHwc = false; // for the battery's percentage
 
 // citro2d draws the system font at 30 / cellHeight; matching that keeps the
 // measurements below identical to what ends up on screen.
@@ -704,7 +705,8 @@ struct Status {
     uint64_t checked = 0;
     int bars = 0;
     bool connected = false;
-    int battery = 5;
+    int battery = 5;  // PTM's level, 0 to 5
+    int percent = -1; // the MCU's, 0 to 100, or -1 when it cannot be read
     bool charging = false;
     int64_t sdFree = -1; // -1 when the card cannot be read
 };
@@ -734,6 +736,10 @@ void refreshStatus()
             status.charging = charging != 0;
         }
     }
+    u8 percent = 0;
+    status.percent = mcuHwc && R_SUCCEEDED(MCUHWC_GetBatteryLevel(&percent))
+                         ? std::min(100, static_cast<int>(percent))
+                         : -1;
 }
 
 // --- Buttons ---------------------------------------------------------------------
@@ -991,6 +997,8 @@ bool init()
     loadFontMetrics();
     prepareAscii();
     ptmu = R_SUCCEEDED(ptmuInit());
+    // Shared with the LED's: libctru counts who has it open.
+    mcuHwc = R_SUCCEEDED(mcuHwcInit());
     startTime = osGetTime();
     hidSetRepeatParameters(20, 6);
     return true;
@@ -1024,6 +1032,10 @@ void shutdown()
     if (ptmu) {
         ptmuExit();
         ptmu = false;
+    }
+    if (mcuHwc) {
+        mcuHwcExit();
+        mcuHwc = false;
     }
     if (textBuffer != nullptr) {
         C2D_TextBufDelete(textBuffer);
@@ -1829,7 +1841,16 @@ void drawStatusBar()
     std::snprintf(clock, sizeof(clock), "%d/%d (%s)  %d:%02d",
                   parts.tm_mon + 1, parts.tm_mday, Days[parts.tm_wday % 7],
                   parts.tm_hour, parts.tm_min);
-    drawText(clock, 364, 1, 0.4f, color::rgb(0x323232), C2D_AlignRight);
+    // The battery widens from its 25 px only as far as "100" needs in the
+    // font at hand, which runs wider on the console than in Azahar. The
+    // clock ends 7 px before it.
+    constexpr float NumberScale = 0.32f; // the connection pill's
+    constexpr float FillMargin = 3;      // from the case's edge
+    const float batteryWidth =
+        std::max(25.0f, std::ceil(textWidth("100", NumberScale)) + 2 * FillMargin);
+    const Rect battery = {396 - batteryWidth, 3, batteryWidth, 13};
+    const float clockRight = battery.x - 7;
+    drawText(clock, clockRight, 1, 0.4f, color::rgb(0x323232), C2D_AlignRight);
 
     // The SD card's free space, on every screen. It sits by the connection
     // pill, softer than the clock, so the two never read as one line.
@@ -1839,7 +1860,7 @@ void drawStatusBar()
         // the gap. shortBytes keeps it to that width on any card.
         constexpr float Scale = 0.37f;
         const float left = pill.x + pill.w + 6;
-        const float clockLeft = 364 - textWidth(clock, 0.4f);
+        const float clockLeft = clockRight - textWidth(clock, 0.4f);
         drawFitted("SD " +
                        units::shortBytes(static_cast<uint64_t>(status.sdFree)),
                    left, 1 + (lineHeight(0.4f) - lineHeight(Scale)) / 2, Scale,
@@ -1847,15 +1868,46 @@ void drawStatusBar()
                    clockLeft - 8 - left);
     }
 
-    // Battery, four cells.
-    const Rect battery = {371, 3, 24, 13};
-    fillRound(battery, 2.5f, color::rgb(0x222222));
-    fillRound(battery.inset(1.5f), 1.5f, color::rgb(0xFFFFFF));
+    // The battery as HOME Menu draws it, a dark case white inside, with its
+    // cells made one bar that fills as far as the percentage, and the
+    // percentage over it (issue #54): numbers split by the cells' gaps could
+    // not be read at this size. Blue, orange while charging and red at 10%
+    // or less, as the power light turns red. Without the MCU's percentage
+    // the bar follows PTM's 0-5 level and no number shows.
+    // On whole pixels: a 2 px case and a 1 px gap round the bar on every
+    // side. A 1.5 px inset split its half pixel unevenly between edges.
+    fillRound(battery, 3, color::rgb(0x222222));
+    fillRound(battery.inset(2), 1, color::rgb(0xFFFFFF));
     rect(battery.x + battery.w, battery.y + 4, 2, 5, color::rgb(0x222222));
-    const int cells = std::max(1, std::min(4, (status.battery * 4 + 4) / 5));
-    for (int cell = 0; cell < cells; ++cell) {
-        rect(battery.x + 3 + cell * 4.6f, battery.y + 3, 3.8f, 7,
-             status.charging ? color::rgb(0xFFA656) : color::rgb(0x4489DD));
+    const bool known = status.percent >= 0;
+    const float level = known ? status.percent / 100.0f : status.battery / 5.0f;
+    const bool low = known ? status.percent <= 10 : status.battery <= 1;
+    const u32 fill = status.charging ? color::rgb(0xFFA656)
+                     : low           ? color::Bad
+                                     : color::rgb(0x4489DD);
+    const float room = battery.w - 2 * FillMargin;
+    float filled = std::round(room * std::max(0.0f, std::min(1.0f, level)));
+    if (level > 0) {
+        filled = std::max(filled, 2.0f); // a sliver, not nothing
+    }
+    const Rect bar = {battery.x + FillMargin, battery.y + 3, filled, 7};
+    if (filled > 0) {
+        rect(bar.x, bar.y, bar.w, bar.h, fill);
+    }
+    if (!known) {
+        return;
+    }
+    // Dark on the white, white over a blue or red bar; orange is light
+    // enough for the dark.
+    const std::string number = std::to_string(status.percent);
+    const float x =
+        std::round(battery.x + (battery.w - textWidth(number, NumberScale)) / 2);
+    const float y = battery.y + (battery.h - lineHeight(NumberScale)) / 2 + 1;
+    drawText(number, x, y, NumberScale, color::rgb(0x323232));
+    if (filled > 0 && !status.charging) {
+        clip(bar);
+        drawText(number, x, y, NumberScale, color::rgb(0xFFFFFF));
+        unclip();
     }
 }
 

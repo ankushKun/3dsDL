@@ -110,7 +110,11 @@ first guess is cap 15 at scale 0.72.
 - Status bar, y 0 to 17: Wi-Fi bars at x 3, the connection pill at x 27
   ("Connected" in blue, "Not Connected" in grey), the SD card's free space
   ("SD 8.00 GiB" in the soft ink, orange under 256 MiB) just right of the
-  pill, date and time right-aligned to x 362, battery at x 371.
+  pill, date and time ending 7 px before the battery, which ends at x 398:
+  HOME Menu's case (25 px, wider only if "100" needs it; a 2 px border and
+  a 1 px gap round the bar on every side, on whole pixels) with one bar
+  filled to the MCU's percentage and the number over it, white on the bar
+  and dark on the white. Blue, orange while charging, red at 10% or less.
 - Title row, y 24 to 50: icon and title centred, in 3dsDL blue.
 - Dotted divider at y 57. Over a sorted list (Files, Titles) its right end gives way to the order, "Largest First", in small
   soft ink.
