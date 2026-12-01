@@ -1326,13 +1326,20 @@ void App::receiveScreen()
             // on from file to file.
             const bool sameBatch = !report.batch.id.empty() &&
                                    report.batch.id == current.batch.id;
-            if (!sameBatch && (report.path != current.path ||
-                               report.upload != current.upload)) {
+            const bool same = sameBatch || (report.path == current.path &&
+                                            report.upload == current.upload);
+            // Another file going at the same time takes the top screen only
+            // once the one shown has ended, so neither loses its speed.
+            const bool takesOver =
+                !same && (current.path.empty() || current.finished);
+            if (takesOver) {
                 meter.reset();
             }
-            current = report;
-            heard = now;
-            meter.sample(static_cast<uint64_t>(now), spanOf(report).done);
+            if (same || takesOver) {
+                current = report;
+                heard = now;
+                meter.sample(static_cast<uint64_t>(now), spanOf(report).done);
+            }
             if (report.finished && report.ok && report.upload) {
                 ++filesIn;
                 bytesIn += report.total;

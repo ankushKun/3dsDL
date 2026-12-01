@@ -337,6 +337,9 @@ with a few hundred files.
     rename, upload and delete in that folder: the console's list follows
     within a second or two. Moving the folder itself away lands Files on
     the nearest folder still there.
+58o. Save a file of 500 MB or more from the page, and while it goes, browse
+    folders, open a picture and save a second file: everything answers and
+    both files arrive whole (#51).
 58p. Pull the power during a download, start 3dsDL again: log.txt has
     `downloads.swept` and the hidden part file is gone.
 
