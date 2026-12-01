@@ -484,6 +484,11 @@ struct ListSpec {
     std::string heading;
     // Actions at the heading's right end, left to right.
     std::vector<HeadingAction> headingActions;
+    // Drawn in place of heading's text: a path's parts, the last where the
+    // list is. A tap on another part reports KEY_TOUCH with its index in
+    // ListResult::crumb; parts that do not fit fold into "...", which asks
+    // which of them.
+    std::vector<std::string> crumbs;
     std::vector<ListItem> items;
     std::string emptyText;
     std::string back = "Back";
@@ -514,6 +519,7 @@ struct ListSpec {
 struct ListResult {
     u32 key = 0;    // KEY_A, KEY_B, an action or extra key; 0 when closing
     int index = -1; // highlighted item
+    int crumb = -1; // with KEY_TOUCH, the part of crumbs tapped
 };
 
 // Rows scroll smoothly: drag them, flick them, or move with the D-pad, and

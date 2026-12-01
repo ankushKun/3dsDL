@@ -1,6 +1,7 @@
 #include "ui.hpp"
 
 #include "crash.hpp"
+#include "crumbs.hpp"
 #include "image.hpp"
 #include "led.hpp"
 #include "logging.hpp"
@@ -3572,6 +3573,50 @@ ListResult runListQuietly(const ListSpec &spec, int &cursor, float *offset)
         }
         return -1;
     };
+    // The path's parts that fit before the heading's actions, the fold
+    // ("...") among them as part -1. Each is hit a little below its ink,
+    // as the line is short.
+    struct Crumb {
+        int part;
+        Rect ink;
+        Rect hit;
+    };
+    std::vector<Crumb> crumbsShown;
+    std::vector<int> crumbsFolded;
+    constexpr float CrumbGap = 13; // the chevron between two parts
+    if (headed && !spec.crumbs.empty()) {
+        const float left = recess.x + 2;
+        const float right = placed.empty() ? recess.x + recess.w - 2
+                                           : placed.front().ink.x - 12;
+        std::vector<float> widths;
+        for (const std::string &part : spec.crumbs) {
+            widths.push_back(textWidth(part, type::Small));
+        }
+        const float markWidth = textWidth("...", type::Small);
+        const std::vector<int> shown =
+            crumbs::fold(widths, CrumbGap, markWidth, right - left);
+        crumbsFolded = crumbs::folded(shown, static_cast<int>(widths.size()));
+        float x = left;
+        for (const int part : shown) {
+            float width = part < 0 ? markWidth : widths[part];
+            if (part == shown.back()) {
+                width = std::max(0.0f, std::min(width, right - x)); // squeezed
+            }
+            const Rect ink = {x, 0, width, listTop - 2};
+            crumbsShown.push_back(
+                {part, ink, {x - CrumbGap / 2, 0, width + CrumbGap, listTop + 3}});
+            x += width + CrumbGap;
+        }
+    }
+    const auto crumbAt = [&](const touchPosition &point) {
+        for (size_t index = 0; index < crumbsShown.size(); ++index) {
+            if (crumbsShown[index].hit.contains(point)) {
+                return static_cast<int>(index);
+            }
+        }
+        return -1;
+    };
+    int crumbPressed = -1; // into crumbsShown
     // L and R page through the rows unless the list gives them a job.
     const u32 taken = spec.actionKeys | headingKeys | spec.extraKeys;
     const u32 pageUpKeys = (KEY_LEFT | KEY_L) & ~taken;
@@ -3750,6 +3795,31 @@ ListResult runListQuietly(const ListSpec &spec, int &cursor, float *offset)
             return {input.down & spec.extraKeys, cursor};
         }
 
+        // The path's parts press on touch and go on release; the last is
+        // where the list already is.
+        if (input.down & KEY_TOUCH) {
+            crumbPressed = crumbAt(input.touch);
+        }
+        if ((input.up & KEY_TOUCH) && crumbPressed >= 0) {
+            const Crumb crumb = crumbsShown[crumbPressed];
+            crumbPressed = -1;
+            const int last = static_cast<int>(spec.crumbs.size()) - 1;
+            if (crumb.hit.contains(input.touch) && crumb.part != last) {
+                if (crumb.part >= 0) {
+                    return {KEY_TOUCH, cursor, crumb.part};
+                }
+                std::vector<std::string> names;
+                for (const int part : crumbsFolded) {
+                    names.push_back(spec.crumbs[part]);
+                }
+                const int picked = chooseOption("Go to", names, -1, Icon::Folder,
+                                                color::IconOrange);
+                if (picked >= 0) {
+                    return {KEY_TOUCH, cursor, crumbsFolded[picked]};
+                }
+            }
+        }
+
         // Tabs press on touch and act on release.
         if (input.down & KEY_TOUCH) {
             const int heading = headingAt(input.touch);
@@ -3839,24 +3909,52 @@ ListResult runListQuietly(const ListSpec &spec, int &cursor, float *offset)
             drawTopChrome(spec.title);
         }
         beginBottom();
-        if (!placed.empty()) {
+        if (!crumbsShown.empty()) {
+            const int last = static_cast<int>(spec.crumbs.size()) - 1;
+            for (size_t index = 0; index < crumbsShown.size(); ++index) {
+                const Crumb &crumb = crumbsShown[index];
+                const bool down = crumbPressed == static_cast<int>(index) &&
+                                  (input.held & KEY_TOUCH) &&
+                                  crumb.hit.contains(input.touch);
+                const u32 ink = crumb.part == last || down ? color::InkStrong
+                                                           : color::rgb(0x63593F);
+                const std::string &label =
+                    crumb.part < 0 ? std::string("...") : spec.crumbs[crumb.part];
+                if (crumb.part == last) {
+                    drawMarquee(label, crumb.ink.x, 2, type::Small, ink, crumb.ink.w);
+                } else {
+                    drawText(label, crumb.ink.x, 2, type::Small, ink);
+                }
+                if (index + 1 < crumbsShown.size()) {
+                    // A chevron between two parts, drawn rather than a glyph
+                    // the console's font may lack.
+                    const float cx = crumb.ink.x + crumb.ink.w + CrumbGap / 2 - 1.5f;
+                    const float cy = (listTop - 2) / 2 + 1;
+                    const u32 mark = color::rgb(0x9A8F70);
+                    quad(cx, cy - 3.5f, cx + 1.2f, cy - 3.5f, cx + 3.7f, cy, cx + 2.5f, cy,
+                         mark);
+                    quad(cx + 2.5f, cy, cx + 3.7f, cy, cx + 1.2f, cy + 3.5f, cx, cy + 3.5f,
+                         mark);
+                }
+            }
+        } else if (!placed.empty()) {
             drawMarquee(spec.heading, recess.x + 2, 2, type::Small,
                         color::rgb(0x63593F), placed.front().ink.x - recess.x - 12);
-            for (size_t index = 0; index < placed.size(); ++index) {
-                const Placed &action = placed[index];
-                const bool down = tabPressed == 2 + static_cast<int>(index) &&
-                                  (input.held & KEY_TOUCH) &&
-                                  action.hit.contains(input.touch);
-                const u32 ink = down ? color::InkStrong : color::rgb(0x63593F);
-                const Rect line = {action.ink.x, 1, action.ink.w, listTop - 3};
-                const float x = drawKeyCap(spec.headingActions[index].key,
-                                           action.ink.x, line, ink,
-                                           color::rgb(0xF4EFD6));
-                drawText(spec.headingActions[index].label, x, 2, type::Small, ink);
-            }
         } else if (headed) {
             drawMarquee(spec.heading, 160, 2, type::Small, color::rgb(0x63593F),
                         296, C2D_AlignCenter);
+        }
+        for (size_t index = 0; index < placed.size(); ++index) {
+            const Placed &action = placed[index];
+            const bool down = tabPressed == 2 + static_cast<int>(index) &&
+                              (input.held & KEY_TOUCH) &&
+                              action.hit.contains(input.touch);
+            const u32 ink = down ? color::InkStrong : color::rgb(0x63593F);
+            const Rect line = {action.ink.x, 1, action.ink.w, listTop - 3};
+            const float x = drawKeyCap(spec.headingActions[index].key,
+                                       action.ink.x, line, ink,
+                                       color::rgb(0xF4EFD6));
+            drawText(spec.headingActions[index].label, x, 2, type::Small, ink);
         }
         drawRecess(recess);
         if (count == 0 && loading) {

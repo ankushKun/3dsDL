@@ -223,6 +223,10 @@ with a few hundred files.
     good ones installs the rest without stopping, then one summary names
     each one not installed with why (#37). SELECT and a tap on an icon
     select rows, and Options says Select, Deselect and Select All (#32).
+44d. Files' path: tap SD and each folder above the current one, and Files
+    goes there with the folder you came from highlighted. In a deep folder
+    the middle folds into "...", which lists what it holds. The parts and
+    chevrons fit the line with the console's font.
 
 ### Software updates and Titles
 

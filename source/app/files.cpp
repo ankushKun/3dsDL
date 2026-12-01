@@ -1051,6 +1051,16 @@ void App::browseFiles(const std::string &select)
         ui::ListSpec spec;
         spec.title = current;
         spec.heading = current;
+        // The path as parts to tap (issue #31): SD, then each folder down to
+        // this one.
+        std::vector<std::string> crumbFolders = {current};
+        while (naming::parentFolder(crumbFolders.front()) != crumbFolders.front()) {
+            crumbFolders.insert(crumbFolders.begin(),
+                                naming::parentFolder(crumbFolders.front()));
+        }
+        for (const std::string &folder : crumbFolders) {
+            spec.crumbs.push_back(folder == "sdmc:/" ? "SD" : fileops::name(folder));
+        }
         spec.emptyText = "This folder is empty.";
         // B deselects before it leaves, so going back never drops a
         // selection unseen.
@@ -1338,6 +1348,17 @@ void App::browseFiles(const std::string &select)
             }
             landOn = fileops::name(current);
             current = naming::parentFolder(current);
+            cursor = 0;
+            marked.clear();
+            reload = true;
+            continue;
+        }
+        if (result.key == KEY_TOUCH && result.crumb >= 0 &&
+            result.crumb + 1 < static_cast<int>(crumbFolders.size())) {
+            // Up to a folder on the path, landing on the one it was entered
+            // through.
+            landOn = fileops::name(crumbFolders[result.crumb + 1]);
+            current = crumbFolders[result.crumb];
             cursor = 0;
             marked.clear();
             reload = true;
