@@ -63,6 +63,24 @@ void stopWarmUp(bool wait = false);
 // thread could be made.
 Thread startWorker(ThreadFunc entry, void *argument, const char *name);
 
+// Held by a loop that runs several downloads or installs, from the main
+// thread. While it is active, stopping one asks Skip This One or Stop All,
+// and stopAll() says which the last stop was.
+class Batch {
+public:
+    explicit Batch(bool active = true);
+    ~Batch();
+    Batch(const Batch &) = delete;
+    Batch &operator=(const Batch &) = delete;
+    bool stopAll() const { return stopAll_; }
+
+private:
+    friend bool confirmStop(const std::string &what);
+    Batch *outer_ = nullptr;
+    bool active_ = false;
+    bool stopAll_ = false;
+};
+
 // Runs a short job that cannot be cancelled while showing a "please wait"
 // screen.
 void busy(const std::string &header, const std::string &title,

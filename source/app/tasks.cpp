@@ -80,17 +80,42 @@ Thread startWorkerThread(ThreadFunc entry, void *argument, const char *name)
     return thread;
 }
 
+Batch *currentBatch = nullptr;
+
+} // namespace
+
+Batch::Batch(bool active) : outer_(currentBatch), active_(active)
+{
+    currentBatch = this;
+}
+
+Batch::~Batch()
+{
+    currentBatch = outer_;
+}
+
 bool confirmStop(const std::string &what)
 {
+    Batch *batch = currentBatch != nullptr && currentBatch->active_ ? currentBatch
+                                                                     : nullptr;
     ui::Dialog dialog;
     dialog.header = "cancel";
     dialog.title = "Stop " + what + "?";
     dialog.tone = ui::Tone::Warning;
-    dialog.buttons = {"Keep Going", "Stop"};
-    dialog.dangerous = 1;
+    dialog.buttons = batch != nullptr
+                         ? std::vector<std::string>{"Keep Going", "Skip This One",
+                                                    "Stop All"}
+                         : std::vector<std::string>{"Keep Going", "Stop"};
+    dialog.dangerous = static_cast<int>(dialog.buttons.size()) - 1;
     dialog.cancelButton = 0;
-    return ui::choose(dialog) == 1;
+    const int choice = ui::choose(dialog);
+    if (batch != nullptr && choice > 0) {
+        batch->stopAll_ = choice == 2;
+    }
+    return choice > 0;
 }
+
+namespace {
 
 bool wantsCancel(const ui::Input &input)
 {

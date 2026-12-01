@@ -863,7 +863,9 @@ void App::runQueue(const std::vector<uint64_t> *ids,
     // CIAs that came down but did not go in, with why.
     std::vector<screens::NotInstalled> notInstalled;
     size_t failed = 0;
+    size_t skipped = 0;
     bool stopped = false;
+    const tasks::Batch batch(order.size() > 1);
     for (size_t position = 0; position < order.size() && !stopped; ++position) {
         const auto found = std::find_if(
             queue_.begin(), queue_.end(),
@@ -918,8 +920,10 @@ void App::runQueue(const std::vector<uint64_t> *ids,
             record(stoppedEntry);
             report(item.url, HistoryStatus::Cancelled, result.filename, "",
                    result.bytes, "");
-            stopped = true;
-            break;
+            // Skipped, it stays in the queue and the next one starts.
+            stopped = order.size() == 1 || batch.stopAll();
+            skipped += stopped ? 0 : 1;
+            continue;
         }
         if (result.outcome != net::Outcome::Completed) {
             found->state = QueuedLink::State::Failed;
@@ -1016,8 +1020,8 @@ void App::runQueue(const std::vector<uint64_t> *ids,
         } else if (results == nullptr) {
             notInstalled.push_back({basename(placed.path), why});
         }
-        // Stopping an install stops the queue, as stopping a download does.
-        stopped = installStopped;
+        // As with a download, Stop All stops the queue and Skip goes on.
+        stopped = installStopped && (order.size() == 1 || batch.stopAll());
     }
     if (results != nullptr) {
         return; // the caller shows how each went
@@ -1033,11 +1037,14 @@ void App::runQueue(const std::vector<uint64_t> *ids,
     if (failed > 0) {
         summary += ", " + std::to_string(failed) + " failed";
     }
+    if (skipped > 0) {
+        summary += ", " + std::to_string(skipped) + " skipped";
+    }
     summary += ".";
     if (stopped) {
         summary += " The queue was stopped; the rest are still in it.";
-    } else if (failed > 0) {
-        summary += " What failed stays in the queue to try again.";
+    } else if (failed > 0 || skipped > 0) {
+        summary += " What did not finish stays in the queue to try again.";
     }
     // The names go on the top screen, which would otherwise show the last
     // progress frame behind the dialog.
@@ -1410,6 +1417,7 @@ void App::receiveScreen()
         // Each one that did not go in, with why, for the page.
         std::vector<std::string> reasons;
         bool stopped = false;
+        const tasks::Batch batch(count > 1);
         for (size_t index = 0; index < count && ui::keepRunning() && !stopped;
              ++index) {
             const std::string &path = received.install[index];
@@ -1422,10 +1430,12 @@ void App::receiveScreen()
             cia::Info info;
             std::string why;
             bool already = false;
+            bool stoppedThis = false;
             const bool ok = readCia(path, info, why) &&
                             installCia(path, info, deleteAfter, "",
                                        InstallDialogs::Failures, &already, &why,
-                                       &stopped);
+                                       &stoppedThis);
+            stopped = stoppedThis && (count == 1 || batch.stopAll());
             const bool went = ok && !already;
             if (!went) {
                 if (why.empty()) {
@@ -1751,13 +1761,16 @@ void App::receiveScreen()
             receiveLog_.addLinks(received, RowState::Active, clockNow());
             job.setState("installing", "Installing " + links + ".", true);
             size_t done = 0;
+            const tasks::Batch batch(count > 1);
             for (const std::string &link : received.links) {
                 std::string why;
                 const HistoryStatus status = installDirectly(link, true, &why);
                 receiveLog_.linkEnded(link, rowState(status), "", "", 0, why,
                                       clockNow());
                 done += status == HistoryStatus::Installed ? 1 : 0;
-                if (status == HistoryStatus::Cancelled || !ui::keepRunning()) {
+                if ((status == HistoryStatus::Cancelled &&
+                     (count == 1 || batch.stopAll())) ||
+                    !ui::keepRunning()) {
                     break;
                 }
             }

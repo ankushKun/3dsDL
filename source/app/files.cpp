@@ -2233,6 +2233,7 @@ void App::installCias(const std::vector<std::string> &paths, bool deleteAfter)
     // so a long batch is not left waiting for OK.
     std::vector<screens::NotInstalled> failed;
     bool stopped = false;
+    const tasks::Batch batch;
     for (const std::string &path : paths) {
         if (!ui::keepRunning()) {
             return;
@@ -2244,13 +2245,15 @@ void App::installCias(const std::vector<std::string> &paths, bool deleteAfter)
         cia::Info info;
         std::string why;
         bool already = false;
+        bool stoppedThis = false;
         if (readCia(path, info, why) &&
             installCia(path, info, deleteAfter, "", InstallDialogs::None,
-                       &already, &why, &stopped)) {
+                       &already, &why, &stoppedThis)) {
             ++(already ? kept : installed);
         } else {
             failed.push_back({basename(path), why});
         }
+        stopped = stoppedThis && batch.stopAll();
     }
     const std::string summary =
         "Installed " + std::to_string(installed) + " of " +
