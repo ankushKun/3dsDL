@@ -1193,10 +1193,13 @@ bool App::replaceRunning(const std::string &path, const cia::Info &info,
 bool App::installCia(const std::string &path, const cia::Info &info,
                      bool deleteAfter, const std::string &address,
                      InstallDialogs dialogs, bool *alreadyInstalled,
-                     std::string *why)
+                     std::string *why, bool *wasStopped)
 {
     if (alreadyInstalled != nullptr) {
         *alreadyInstalled = false;
+    }
+    if (wasStopped != nullptr) {
+        *wasStopped = false;
     }
     // In a batch the caller says what failed once it is over, so the rest
     // go in without waiting for OK.
@@ -1443,6 +1446,9 @@ bool App::installCia(const std::string &path, const cia::Info &info,
     sdChanged("sdmc:/Nintendo 3DS/");
 
     if (result.outcome == installer::Outcome::Cancelled) {
+        if (wasStopped != nullptr) {
+            *wasStopped = true;
+        }
         if (sayFailures && ui::keepRunning()) {
             ui::message("Install cancelled", result.message);
         }

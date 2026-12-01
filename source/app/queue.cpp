@@ -1004,10 +1004,11 @@ void App::runQueue(const std::vector<uint64_t> *ids,
         // a failure as it happens.
         const InstallDialogs dialogs =
             results == nullptr ? InstallDialogs::None : InstallDialogs::Failures;
+        bool installStopped = false;
         if (readCia(placed.path, info, why) &&
             installCia(placed.path, info,
                        ciaAction == CiaAction::InstallAndDelete, item.url,
-                       dialogs, nullptr, &why)) {
+                       dialogs, nullptr, &why, &installStopped)) {
             ++installed;
             if (results != nullptr) {
                 results->back().status = HistoryStatus::Installed;
@@ -1015,6 +1016,8 @@ void App::runQueue(const std::vector<uint64_t> *ids,
         } else if (results == nullptr) {
             notInstalled.push_back({basename(placed.path), why});
         }
+        // Stopping an install stops the queue, as stopping a download does.
+        stopped = installStopped;
     }
     if (results != nullptr) {
         return; // the caller shows how each went
@@ -1399,7 +1402,9 @@ void App::receiveScreen()
         size_t done = 0;
         // Each one that did not go in, with why, for the page.
         std::vector<std::string> reasons;
-        for (size_t index = 0; index < count && ui::keepRunning(); ++index) {
+        bool stopped = false;
+        for (size_t index = 0; index < count && ui::keepRunning() && !stopped;
+             ++index) {
             const std::string &path = received.install[index];
             job.setState("installing",
                          "Installing " + basename(path) +
@@ -1412,7 +1417,8 @@ void App::receiveScreen()
             bool already = false;
             const bool ok = readCia(path, info, why) &&
                             installCia(path, info, deleteAfter, "",
-                                       InstallDialogs::Failures, &already, &why);
+                                       InstallDialogs::Failures, &already, &why,
+                                       &stopped);
             const bool went = ok && !already;
             if (!went) {
                 if (why.empty()) {
@@ -1428,7 +1434,8 @@ void App::receiveScreen()
         // Stopped before the rest: those were never tried.
         for (size_t index = reasons.size() + done; index < count; ++index) {
             reasons.push_back(basename(received.install[index]) +
-                              ": 3dsDL closed before it was installed.");
+                              (stopped ? ": not tried, as the installs were stopped on the 3DS."
+                                       : ": 3dsDL closed before it was installed."));
         }
         installed += static_cast<uint32_t>(done);
         std::string text =

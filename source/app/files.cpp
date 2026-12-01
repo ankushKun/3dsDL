@@ -2232,16 +2232,21 @@ void App::installCias(const std::vector<std::string> &paths, bool deleteAfter)
     // A failure does not stop the rest: each is named once they are done,
     // so a long batch is not left waiting for OK.
     std::vector<screens::NotInstalled> failed;
+    bool stopped = false;
     for (const std::string &path : paths) {
         if (!ui::keepRunning()) {
             return;
+        }
+        if (stopped) {
+            failed.push_back({basename(path), "Not tried: the installs were stopped."});
+            continue;
         }
         cia::Info info;
         std::string why;
         bool already = false;
         if (readCia(path, info, why) &&
             installCia(path, info, deleteAfter, "", InstallDialogs::None,
-                       &already, &why)) {
+                       &already, &why, &stopped)) {
             ++(already ? kept : installed);
         } else {
             failed.push_back({basename(path), why});
