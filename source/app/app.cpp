@@ -178,6 +178,7 @@ App::App()
         }
     }
     startIndexLoad();
+    sweepPartials();
     ui::setFrameHook([this]() {
         awake::update();
         led::update(awake::isLidClosed());
@@ -1157,7 +1158,7 @@ bool App::replaceRunning(const std::string &path, const cia::Info &info,
         return stopped(reason);
     }
     const installer::Result result =
-        tasks::install(path, info.titleId, name, info.smdh.icon);
+        tasks::install(path, info.titleId, name, info.smdh.icon, true, false);
     sdChanged("sdmc:/Nintendo 3DS/");
     if (result.outcome != installer::Outcome::Installed) {
         logging::error("install.replace", {{"title", cia::titleIdText(info.titleId)},
@@ -1193,10 +1194,13 @@ bool App::replaceRunning(const std::string &path, const cia::Info &info,
 bool App::installCia(const std::string &path, const cia::Info &info,
                      bool deleteAfter, const std::string &address,
                      InstallDialogs dialogs, bool *alreadyInstalled,
-                     std::string *why)
+                     std::string *why, bool *wasStopped)
 {
     if (alreadyInstalled != nullptr) {
         *alreadyInstalled = false;
+    }
+    if (wasStopped != nullptr) {
+        *wasStopped = false;
     }
     // In a batch the caller says what failed once it is over, so the rest
     // go in without waiting for OK.
@@ -1216,14 +1220,15 @@ bool App::installCia(const std::string &path, const cia::Info &info,
         }
         return stopped(installer::unavailableReason());
     }
-    if (cia::isSystemTitle(info.titleId)) {
+    const bool system = cia::isSystemTitle(info.titleId);
+    if (system && cia::systemTitleRefused(info.titleId)) {
         if (sayFailures) {
             ui::message("Not installed",
-                        "3dsDL does not install system titles. A broken one "
-                        "can stop the console from starting.",
+                        "3dsDL does not install this system title. The console "
+                        "needs it to start.",
                         ui::Tone::Error, cia::titleIdText(info.titleId));
         }
-        return stopped("3dsDL does not install system titles.");
+        return stopped("3dsDL does not install this system title.");
     }
 
     bool isNew3ds = false;
@@ -1249,6 +1254,37 @@ bool App::installCia(const std::string &path, const cia::Info &info,
     uint16_t installed = 0;
     const bool isInstalled = installer::installedVersion(info.titleId,
                                                          installed);
+    if (system) {
+        // Only a newer version goes in over a system title, which is never
+        // removed to make way for the same or an older one.
+        if (isInstalled && installed >= info.version) {
+            const std::string reason =
+                "The console has " +
+                screens::titleVersion(info.titleId, installed) +
+                " of it, and 3dsDL never removes system titles.";
+            if (sayFailures) {
+                ui::message("Not installed", reason, ui::Tone::Error, name);
+            }
+            return stopped(reason);
+        }
+        ui::Dialog dialog;
+        dialog.header = "install";
+        dialog.title = name + " replaces part of the console's own software.";
+        dialog.tone = ui::Tone::Error;
+        dialog.icon = ui::showIcon(info.smdh.icon);
+        dialog.body.push_back({cia::titleIdText(info.titleId) +
+                                   "\nIf it is broken, the console can stop "
+                                   "working properly until it is restored.",
+                               ui::color::Text, 0.48f, 3});
+        dialog.buttons = {"Install Anyway", "Cancel"};
+        dialog.dangerous = 0;
+        dialog.initial = 1;
+        dialog.cancelButton = 1;
+        if (ui::choose(dialog) != 0) {
+            return stopped("It is a system title, and Cancel was chosen on the "
+                           "3DS.");
+        }
+    }
     // Whatever shares the file's title ID gets replaced, and ROM hacks often
     // share their game's, so the installed software is named by its own
     // icon when it has one.
@@ -1394,10 +1430,11 @@ bool App::installCia(const std::string &path, const cia::Info &info,
                                ": " + error);
             }
         }
-        result = tasks::install(path, info.titleId, name, info.smdh.icon);
+        result = tasks::install(path, info.titleId, name, info.smdh.icon, true,
+                                !removeFirst);
         if (result.outcome == installer::Outcome::Failed &&
             result.versionRefused && isInstalled && !removeFirst &&
-            !isRunning &&
+            !isRunning && !system &&
             ui::keepRunning() &&
             confirmReplace(currentName + " is already installed")) {
             removeFirst = true;
@@ -1410,6 +1447,9 @@ bool App::installCia(const std::string &path, const cia::Info &info,
     sdChanged("sdmc:/Nintendo 3DS/");
 
     if (result.outcome == installer::Outcome::Cancelled) {
+        if (wasStopped != nullptr) {
+            *wasStopped = true;
+        }
         if (sayFailures && ui::keepRunning()) {
             ui::message("Install cancelled", result.message);
         }
@@ -1953,6 +1993,47 @@ void App::historyScreen()
             storage::saveHistory(history_);
             break;
         }
+    }
+}
+
+// At start-up, before anything downloads or Receive opens: a crash or a
+// power cut leaves the part file of what was running with no History entry
+// to resume or remove it, and the parts are hidden.
+void App::sweepPartials()
+{
+    const u64 started = osGetTime();
+    // Named as the download engine names them.
+    std::set<std::string> folders = {naming::normaliseFolder(settings_.destination),
+                                     storage::DataFolder};
+    std::set<std::string> resumable;
+    for (const HistoryEntry &entry : history_) {
+        const std::string folder = naming::normaliseFolder(entry.folder);
+        folders.insert(folder);
+        if (entry.resumable) {
+            const PartialPaths paths = partialPaths(folder, text::trim(entry.url));
+            resumable.insert(text::lower(paths.data));
+            resumable.insert(text::lower(paths.info));
+        }
+    }
+    uint64_t files = 0;
+    uint64_t bytes = 0;
+    for (const std::string &folder : folders) {
+        bool ok = false;
+        for (const fs::Entry &entry : fs::listEntries(folder, &ok, true, false)) {
+            const std::string path = folder + entry.name;
+            if (entry.folder || !isPartialName(entry.name) ||
+                resumable.count(text::lower(path)) != 0 || !fs::removeFile(path)) {
+                continue;
+            }
+            sdChanged(path);
+            ++files;
+            bytes += entry.size > 0 ? static_cast<uint64_t>(entry.size) : 0;
+        }
+    }
+    if (files > 0) {
+        logging::info("downloads.swept", {{"files", files},
+                                          {"bytes", bytes},
+                                          {"ms", osGetTime() - started}});
     }
 }
 

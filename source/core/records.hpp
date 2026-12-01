@@ -119,6 +119,8 @@ struct PartialPaths {
 };
 // Hidden files in folder that hold an unfinished download of url.
 PartialPaths partialPaths(const std::string &folder, const std::string &url);
+// Whether a file's name is one of those, or Receive's unfinished upload.
+bool isPartialName(const std::string &name);
 
 // Total size from a Content-Range value such as "bytes 100-199/1000", or -1
 // when it is missing or "*".

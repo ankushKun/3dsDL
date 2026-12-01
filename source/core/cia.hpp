@@ -133,9 +133,12 @@ enum class Kind { Application, Update, Dlc, Demo, DsiWare, DownloadPlay, System 
 Kind kind(uint64_t titleId);
 const char *kindName(Kind kind);
 
-// System titles can brick a console when they go wrong, so 3dsDL does not
-// install them.
+// The console's own software, which can stop it working when it goes wrong.
 bool isSystemTitle(uint64_t titleId);
+// System titles 3dsDL never installs, as the console needs them to start:
+// all but system apps and applets (a replacement keyboard, say), and the
+// HOME Menu among those. The rest are installed only after a warning.
+bool systemTitleRefused(uint64_t titleId);
 // DSiWare, download play children and a few others belong in NAND, the way
 // FBI decides it.
 bool installsToNand(uint64_t titleId);

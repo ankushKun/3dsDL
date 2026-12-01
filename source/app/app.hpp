@@ -109,10 +109,13 @@ private:
     // then says so. why, when given, is set to the reason it was not
     // installed, or to why nothing went in when it was already, for
     // whoever asked from elsewhere (the Receive page, a batch's summary).
+    // stopped, when given, says the person stopped the install as it ran,
+    // which ends a batch.
     bool installCia(const std::string &path, const cia::Info &info,
                     bool deleteAfter, const std::string &address,
                     InstallDialogs dialogs = InstallDialogs::All,
-                    bool *alreadyInstalled = nullptr, std::string *why = nullptr);
+                    bool *alreadyInstalled = nullptr, std::string *why = nullptr,
+                    bool *stopped = nullptr);
     // Puts an older version of the running app (3dsDL itself), or the same
     // one again, in its place: the CIA goes in uncommitted to check it goes
     // in whole, that copy is dropped, the running one is removed, then the
@@ -211,6 +214,9 @@ private:
     // a worker at start, taken in by the frame hook, saved when Files closes
     // and when 3dsDL does.
     void startIndexLoad();
+    // Deletes unfinished downloads that nothing can resume, and uploads that
+    // never finished, which would otherwise take room unseen.
+    void sweepPartials();
     void pollIndex();
     void saveIndex();
     // Waits, with a progress bar, until everything is read; false, after

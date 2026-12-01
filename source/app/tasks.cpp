@@ -80,17 +80,42 @@ Thread startWorkerThread(ThreadFunc entry, void *argument, const char *name)
     return thread;
 }
 
+Batch *currentBatch = nullptr;
+
+} // namespace
+
+Batch::Batch(bool active) : outer_(currentBatch), active_(active)
+{
+    currentBatch = this;
+}
+
+Batch::~Batch()
+{
+    currentBatch = outer_;
+}
+
 bool confirmStop(const std::string &what)
 {
+    Batch *batch = currentBatch != nullptr && currentBatch->active_ ? currentBatch
+                                                                     : nullptr;
     ui::Dialog dialog;
     dialog.header = "cancel";
     dialog.title = "Stop " + what + "?";
     dialog.tone = ui::Tone::Warning;
-    dialog.buttons = {"Keep Going", "Stop"};
-    dialog.dangerous = 1;
+    dialog.buttons = batch != nullptr
+                         ? std::vector<std::string>{"Keep Going", "Skip This One",
+                                                    "Stop All"}
+                         : std::vector<std::string>{"Keep Going", "Stop"};
+    dialog.dangerous = static_cast<int>(dialog.buttons.size()) - 1;
     dialog.cancelButton = 0;
-    return ui::choose(dialog) == 1;
+    const int choice = ui::choose(dialog);
+    if (batch != nullptr && choice > 0) {
+        batch->stopAll_ = choice == 2;
+    }
+    return choice > 0;
 }
+
+namespace {
 
 bool wantsCancel(const ui::Input &input)
 {
@@ -130,17 +155,11 @@ struct DownloadJob : net::Observer {
     uint64_t total = 0;
     uint64_t resumedFrom = 0;
     int connections = 0;
-    // Set for a direct install: true once AM has the data.
-    std::function<bool()> installStarted;
 
     DownloadJob() { LightLock_Init(&lock); }
 
-    bool stoppable() const { return !installStarted || !installStarted(); }
-    // A Stop pressed just before the install started is not carried out.
-    bool cancelRequested() override
-    {
-        return cancel.load() && (closing.load() || stoppable());
-    }
+    bool stoppable() const { return true; }
+    bool cancelRequested() override { return cancel.load(); }
     bool keepPartialOnCancel() override { return closing.load(); }
     void onPhase(net::Phase value) override
     {
@@ -218,6 +237,7 @@ struct InstallJob : installer::Observer {
     std::string path;
     uint64_t titleId = 0;
     bool commit = true;
+    bool canStop = true;
     installer::Result result;
     std::atomic<bool> cancel {false};
     std::atomic<bool> closing {false};
@@ -229,8 +249,7 @@ struct InstallJob : installer::Observer {
 
     InstallJob() { LightLock_Init(&lock); }
 
-    // Only closing 3dsDL cancels an install.
-    bool stoppable() const { return false; }
+    bool stoppable() const { return canStop; }
     bool cancelRequested() override { return cancel.load(); }
     void onProgress(uint64_t now, uint64_t expected) override
     {
@@ -483,12 +502,10 @@ bool busy(const std::string &header, const std::string &title,
 }
 
 net::Result download(const net::Request &request,
-                     const std::string &step, bool direct,
-                     std::function<bool()> installStarted)
+                     const std::string &step, bool direct)
 {
     DownloadJob job;
     job.request = &request;
-    job.installStarted = std::move(installStarted);
 
     awake::Hold hold;
     const led::Job working;
@@ -709,12 +726,14 @@ archives::Result extract(const std::string &path,
 
 installer::Result install(const std::string &path, uint64_t titleId,
                           const std::string &name,
-                          const std::vector<uint16_t> &icon, bool commit)
+                          const std::vector<uint16_t> &icon, bool commit,
+                          bool stoppable)
 {
     InstallJob job;
     job.path = path;
     job.titleId = titleId;
     job.commit = commit;
+    job.canStop = stoppable;
 
     awake::Hold hold;
     const led::Job working;
@@ -753,7 +772,8 @@ installer::Result install(const std::string &path, uint64_t titleId,
         view.source = path.substr(path.find_last_of('/') + 1);
         view.titleIcon = icon;
         view.message = "Do not turn off the power or remove the SD card.";
-        view.cancellable = false;
+        view.cancellable = job.stoppable();
+        view.stopping = job.cancel;
         ui::drawProgress(view);
     });
     if (job.closing && job.result.outcome == installer::Outcome::Cancelled) {

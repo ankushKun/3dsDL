@@ -1502,7 +1502,6 @@ $('#mkdir').onclick = () => mkdir();
 
 // --- Doing things with files ----------------------------------------------------------
 function download(path, e) {
-  if (e.size > 64 * 1048576) toast('Downloading ' + e.name + '. The 3DS answers nothing else until it finishes.');
   const a = document.createElement('a');
   a.href = fileUrl(path, true);
   a.download = e.name;

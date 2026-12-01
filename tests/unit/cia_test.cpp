@@ -333,6 +333,17 @@ TEST("cia: title ID helpers")
     CHECK(cia::kind(0x0004013000002802ULL) == cia::Kind::System);
     CHECK(cia::isSystemTitle(0x0004001000021000ULL));
     CHECK(!cia::isSystemTitle(TestTitleId));
+    // System apps and applets, a replacement keyboard among them, are asked
+    // about; what the console needs to start is never installed.
+    CHECK(!cia::systemTitleRefused(0x0004001000021000ULL)); // System Settings
+    CHECK(!cia::systemTitleRefused(0x0004003000008D02ULL)); // keyboard
+    CHECK(cia::systemTitleRefused(0x0004003000008F02ULL));  // HOME Menu, USA
+    CHECK(cia::systemTitleRefused(0x0004003000009802ULL));  // HOME Menu, EUR
+    CHECK(cia::systemTitleRefused(0x0004013000002802ULL));  // a system module
+    CHECK(cia::systemTitleRefused(0x0004013800000002ULL));  // NATIVE_FIRM
+    CHECK(cia::systemTitleRefused(0x0004009B00010402ULL));  // shared fonts
+    CHECK(cia::systemTitleRefused(0x0004001B00010002ULL));  // system data
+    CHECK(!cia::systemTitleRefused(TestTitleId));
 
     CHECK(!cia::installsToNand(TestTitleId));
     CHECK(cia::installsToNand(0x0004800442383841ULL));

@@ -352,8 +352,12 @@ Result installCia(const std::string &path, uint64_t titleId,
     u64 offset = 0;
     while (offset < size) {
         if (observer.cancelRequested()) {
-            AM_CancelCIAInstall(target);
             Result result;
+            // Logged with how far it got, for a stop that harms the card.
+            result.code = AM_CancelCIAInstall(target);
+            result.bytes = offset;
+            result.seconds =
+                static_cast<double>(osGetTime() - startTime) / 1000.0;
             result.outcome = Outcome::Cancelled;
             result.message = "The install was cancelled. Nothing was "
                              "changed.";
@@ -415,8 +419,9 @@ bool StreamInstall::begin()
 {
     const cia::Info &info = stream_.info();
     if (cia::isSystemTitle(info.titleId)) {
-        result_.message = "This is a system title. 3dsDL does not install "
-                          "them.";
+        // The warning a system title needs cannot be asked mid-download.
+        result_.message = "This is a system title. Download it, then install "
+                          "it from Files.";
         return false;
     }
     startTime_ = osGetTime();

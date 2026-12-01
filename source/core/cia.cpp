@@ -475,6 +475,32 @@ bool isSystemTitle(uint64_t titleId)
            (titleCategory(titleId) & 0x0010) != 0;
 }
 
+bool systemTitleRefused(uint64_t titleId)
+{
+    if (!isSystemTitle(titleId)) {
+        return false;
+    }
+    const uint16_t category = titleCategory(titleId);
+    if (category == 0x0010) { // system apps
+        return false;
+    }
+    if (category != 0x0030) { // modules, firmware, system data and the rest
+        return true;
+    }
+    // The HOME Menu of each region; other applets may be replaced.
+    switch (static_cast<uint32_t>(titleId)) {
+    case 0x00008202:
+    case 0x00008F02:
+    case 0x00009802:
+    case 0x0000A102:
+    case 0x0000A902:
+    case 0x0000B102:
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool installsToNand(uint64_t titleId)
 {
     const uint16_t platform = titlePlatform(titleId);

@@ -246,6 +246,14 @@ TEST("records: partial paths and Content-Range")
     CHECK(first.data.rfind("sdmc:/d/.3dsdl-", 0) == 0);
     CHECK(first.info.size() > 7 &&
           first.info.compare(first.info.size() - 7, 7, ".resume") == 0);
+    // What a sweep for unfinished downloads and uploads may take.
+    CHECK(isPartialName(first.data.substr(8)));
+    CHECK(isPartialName(first.info.substr(8)));
+    CHECK(isPartialName(".3dsdl-upload.part"));
+    CHECK(isPartialName(".3DSDL-0123456789ABCDEF.PART"));
+    CHECK(!isPartialName("game.part"));
+    CHECK(!isPartialName("3dsdl-0123456789abcdef.part"));
+    CHECK(!isPartialName(".3dsdl-index.bin"));
 
     CHECK_EQ(contentRangeTotal("bytes 100-199/1000"), static_cast<int64_t>(1000));
     CHECK_EQ(contentRangeTotal("bytes 100-199/*"), static_cast<int64_t>(-1));

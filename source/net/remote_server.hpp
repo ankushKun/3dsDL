@@ -4,15 +4,19 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
 // Listens on the local network: FBI's remote install protocol for links, and
 // a web page (see core/remote.hpp) for links and for the files on the SD
-// card. One connection at a time, which is all a person sending things
-// needs. The 3DS app runs it on a worker thread; the host tests run it
-// against real sockets.
+// card. Requests are served one at a time, except that files the page saves
+// or shows go out a piece at a time between them, so a long download never
+// holds up the page. The 3DS app runs it on a worker thread; the host tests
+// run it against real sockets.
 namespace net {
+
+struct OutgoingFile;
 
 // What a sender handed over for the app to act on.
 struct Received {
@@ -142,7 +146,7 @@ struct FileSharing {
 
 class Receiver {
 public:
-    Receiver() = default;
+    Receiver();
     ~Receiver();
     Receiver(const Receiver &) = delete;
     Receiver &operator=(const Receiver &) = delete;
@@ -159,19 +163,24 @@ public:
     // Set after open() and before wait() is first called.
     void shareFiles(const FileSharing &sharing);
 
-    // Waits up to timeoutMs for a connection and serves it. True when it
-    // brought something for the app, which is in out.
+    // Waits up to timeoutMs for connections and serves them, sending files
+    // already under way meanwhile. True when it brought something for the
+    // app, which is in out.
     bool wait(int timeoutMs, Received &out);
 
 private:
     bool serveFbi(int client, const std::string &from, Received &out);
     bool serveWeb(int client, const std::string &from, Received &out);
+    // Sends what file can take now. False once it is over, either way.
+    bool pump(OutgoingFile &file, short events);
+    void finish(OutgoingFile &file, bool ok);
 
     int fbiSocket_ = -1;
     int webSocket_ = -1;
     unsigned short fbiPort_ = 0;
     unsigned short webPort_ = 0;
     FileSharing sharing_;
+    std::vector<std::unique_ptr<OutgoingFile>> sending_;
 };
 
 } // namespace net
