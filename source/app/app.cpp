@@ -1157,7 +1157,7 @@ bool App::replaceRunning(const std::string &path, const cia::Info &info,
         return stopped(reason);
     }
     const installer::Result result =
-        tasks::install(path, info.titleId, name, info.smdh.icon);
+        tasks::install(path, info.titleId, name, info.smdh.icon, true, false);
     sdChanged("sdmc:/Nintendo 3DS/");
     if (result.outcome != installer::Outcome::Installed) {
         logging::error("install.replace", {{"title", cia::titleIdText(info.titleId)},
@@ -1394,7 +1394,8 @@ bool App::installCia(const std::string &path, const cia::Info &info,
                                ": " + error);
             }
         }
-        result = tasks::install(path, info.titleId, name, info.smdh.icon);
+        result = tasks::install(path, info.titleId, name, info.smdh.icon, true,
+                                !removeFirst);
         if (result.outcome == installer::Outcome::Failed &&
             result.versionRefused && isInstalled && !removeFirst &&
             !isRunning &&

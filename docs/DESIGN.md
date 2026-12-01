@@ -210,7 +210,7 @@ strip for a red button and a 30 px dark Cancel strip.
 | Downloading | file, progress, amounts, speed and its connections tag, the time left across from them (units::timeLeft, as every progress screen and the page say it) | saving to, Cancel |
 | File exists | which file and what each choice does | dialog: Keep Both / Replace / Cancel |
 | Install prompt | icon, name, publisher, Title ID, Version, Size | Install, Install and Delete File, Keep File |
-| Installing | icon, name, progress | do not turn off |
+| Installing | icon, name, progress | do not turn off, Cancel (none once the software it replaces was removed) |
 | Installed | icon, name, time taken | dialog: Close / Launch |
 | Files | details of the highlighted entry; a picture's preview, a song's cover; L Favourites and R's star in the corner tabs | path, X Sort, six rows, Back, page counter, Options |
 | Already here | the folder, how many clash and their names, files and folders tagged | Replace All (Merge All for folders, Replace and Merge for both), Keep Both, Skip These, Ask for Each, Cancel; one clash asks Keep Both / Replace (Merge) / Skip |

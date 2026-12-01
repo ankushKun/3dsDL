@@ -2098,8 +2098,7 @@ HistoryStatus App::installDirectly(const std::string &address, bool quiet,
                    : static_cast<size_t>(0);
     };
     const net::Result result =
-        tasks::download(request, "", true,
-                        [&sink]() { return sink.started(); });
+        tasks::download(request, "", true);
     if (!result.partPath.empty()) {
         fs::removeFile(result.partPath); // empty: the data went to the install
     }

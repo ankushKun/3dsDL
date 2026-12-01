@@ -21,11 +21,8 @@ namespace tasks {
 
 // step is shown after the title, e.g. "2 of 5" in a queue. direct says the
 // data goes straight into an install (request.write) instead of a file.
-// Once installStarted returns true, the download cannot be stopped, like
-// install below.
 net::Result download(const net::Request &request,
-                     const std::string &step = "", bool direct = false,
-                     std::function<bool()> installStarted = nullptr);
+                     const std::string &step = "", bool direct = false);
 
 // Extracts into folder with a progress screen. When the listing is not
 // complete, progress follows how far into the archive file it has read.
@@ -34,14 +31,14 @@ archives::Result extract(const std::string &path,
                          const std::string &folder,
                          const archives::Options &options);
 
-// Installs the CIA at path. name is shown while it runs. It cannot be
-// stopped, and HOME waits until it ends: cancelling an install on a console
-// left its SD card unreadable until a restart (issue #15). Without commit
-// it is left as an unfinished install (installer::installCia).
+// Installs the CIA at path. name is shown while it runs. Without commit it
+// is left as an unfinished install (installer::installCia). Without
+// stoppable it has no Cancel and HOME waits until it ends: pass that once
+// the software it replaces has been removed, as a stop would leave none.
 installer::Result install(const std::string &path, uint64_t titleId,
                           const std::string &name,
                           const std::vector<uint16_t> &icon = {},
-                          bool commit = true);
+                          bool commit = true, bool stoppable = true);
 
 // Runs a copy, move or delete on the worker thread with a progress screen.
 // total is what the observer's done counts towards: bytes, or files when
