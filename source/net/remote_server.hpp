@@ -175,12 +175,26 @@ private:
     bool pump(OutgoingFile &file, short events);
     void finish(OutgoingFile &file, bool ok);
 
+public:
+    // What the page asked to download as one ZIP, until it does.
+    struct ZipRequest {
+        std::string id;
+        std::vector<std::string> paths; // on the card
+        bool hidden = false;
+        std::string from;
+        int64_t madeMs = 0;
+    };
+
+private:
+
     int fbiSocket_ = -1;
     int webSocket_ = -1;
     unsigned short fbiPort_ = 0;
     unsigned short webPort_ = 0;
     FileSharing sharing_;
     std::vector<std::unique_ptr<OutgoingFile>> sending_;
+    std::vector<ZipRequest> zips_;
+    uint32_t zipCount_ = 0;
 };
 
 } // namespace net

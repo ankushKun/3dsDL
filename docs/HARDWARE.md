@@ -352,6 +352,10 @@ with a few hundred files.
     both files arrive whole (#51).
 58p. Pull the power during a download, start 3dsDL again: log.txt has
     `downloads.swept` and the hidden part file is gone.
+58q. On the page, Download a folder of 1 GB or more, and a selection of a
+    folder and two files: each saves one ZIP with the right name and size,
+    the browser shows progress, Finder and Windows open it, and the page
+    still answers meanwhile.
 
 ### Saves, tickets and sounds
 

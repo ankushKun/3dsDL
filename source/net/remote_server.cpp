@@ -9,6 +9,7 @@
 #include "text.hpp"
 #include "title_meta.hpp"
 #include "units.hpp"
+#include "zip_stream.hpp"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -20,6 +21,7 @@
 
 #include <cerrno>
 #include <algorithm>
+#include <ctime>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -48,6 +50,10 @@ constexpr size_t ReadChunk = 64 * 1024;
 // Files the page saves or shows that go out side by side; one more waits
 // its turn in full, as every file once did.
 constexpr size_t MaxSending = 4;
+// A ZIP the page asked for has this long to be downloaded, and only so many
+// wait at once.
+constexpr int64_t ZipRequestMs = 60000;
+constexpr size_t MaxZipRequests = 8;
 constexpr int ProgressEveryMs = 200;
 // How long a wait for data goes before asking whether to stop.
 constexpr int StopCheckMs = 250;
@@ -353,6 +359,7 @@ bool stopping(const FileSharing &sharing)
 struct OutgoingFile {
     int client = -1;
     std::FILE *file = nullptr;
+    std::unique_ptr<zipstream::Writer> zip; // in place of file, for a ZIP
     uint64_t size = 0;
     uint64_t read = 0;   // of the file, so far
     std::string pending; // the head, then each piece of the file
@@ -856,6 +863,70 @@ std::unique_ptr<OutgoingFile> startFile(int client, const FileSharing &sharing,
     return out;
 }
 
+// Where a ZIP of paths is from, and its name: one folder is named for
+// itself, several things for the folder they are in.
+std::string zipFolder(const FileSharing &sharing, const std::vector<std::string> &paths,
+                      std::string &name)
+{
+    const std::string &first = paths.front();
+    std::string folder =
+        paths.size() == 1 && fs::directoryExists(first) ? first : folderOf(first);
+    while (folder.size() > 1 && folder.back() == '/') {
+        folder.pop_back();
+    }
+    name = (isRoot(sharing, folder + "/") ? std::string("SD") : fileops::name(folder)) +
+           ".zip";
+    return folder;
+}
+
+// Answers a request for a ZIP the page asked for with its head, and hands
+// back what sends the rest; nullptr once a refusal was answered.
+std::unique_ptr<OutgoingFile> startZip(int client, const FileSharing &sharing,
+                                       const std::string &from,
+                                       const std::string &device,
+                                       const Receiver::ZipRequest &asked)
+{
+    std::vector<zipstream::Entry> entries;
+    std::string error;
+    if (!zipstream::collect(asked.paths, asked.hidden, entries, error)) {
+        sendAll(client, remote::jsonError(409, error));
+        return nullptr;
+    }
+    std::string name;
+    const std::string folder = zipFolder(sharing, asked.paths, name);
+    std::unique_ptr<OutgoingFile> out(new OutgoingFile());
+    out->client = client;
+    out->zip.reset(new zipstream::Writer(std::move(entries), std::time(nullptr)));
+    if (out->zip->failed()) {
+        sendAll(client, remote::jsonError(409, out->zip->error()));
+        return nullptr;
+    }
+    out->size = out->zip->size();
+    out->pending =
+        "HTTP/1.1 200 OK\r\nContent-Type: application/zip"
+        "\r\nContent-Length: " + std::to_string(out->size) +
+        "\r\nContent-Disposition: " + remote::contentDisposition(name, true) +
+        "\r\nX-Content-Type-Options: nosniff"
+        "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+    Transfer start;
+    start.name = name;
+    start.path = folder;
+    start.from = from;
+    start.device = device;
+    start.upload = false;
+    start.total = out->size;
+    out->reporter.reset(new Reporter(sharing, start));
+    out->active = Clock::now();
+    return out;
+}
+
+int64_t nowMs()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               Clock::now().time_since_epoch())
+        .count();
+}
+
 // Each look at a path makes the SD card search the folder it is in, about
 // a tenth of a second in a folder of hundreds of files, so an upload touches
 // its folder as few times as it can.
@@ -1059,7 +1130,8 @@ void receiveFile(int client, const FileSharing &sharing,
 bool serveApi(int client, const FileSharing &sharing, const std::string &from,
               remote::HttpRequest &request, std::string &data,
               size_t bodyStart, Clock::time_point deadline, Received &out,
-              std::unique_ptr<OutgoingFile> &sending)
+              std::unique_ptr<OutgoingFile> &sending,
+              std::vector<Receiver::ZipRequest> &zips, uint32_t &zipCount)
 {
     std::string why;
     if (!remote::apiRequestAllowed(request, why)) {
@@ -1135,6 +1207,28 @@ bool serveApi(int client, const FileSharing &sharing, const std::string &from,
         } else {
             receiveFile(client, sharing, from, request, data, bodyStart, local);
         }
+        return false;
+    }
+    if (route == "/api/zip" && method == "GET") {
+        // Asked for once, by the browser that asked, while it is fresh.
+        const std::string id = remote::formValue(request.query, "id");
+        const int64_t now = nowMs();
+        zips.erase(std::remove_if(zips.begin(), zips.end(),
+                                  [now](const Receiver::ZipRequest &zip) {
+                                      return now - zip.madeMs > ZipRequestMs;
+                                  }),
+                   zips.end());
+        const auto found =
+            std::find_if(zips.begin(), zips.end(), [&](const Receiver::ZipRequest &zip) {
+                return zip.id == id && zip.from == from;
+            });
+        if (found == zips.end()) {
+            sendAll(client, remote::jsonError(404, "Download it again from the page."));
+            return false;
+        }
+        const Receiver::ZipRequest asked = *found;
+        zips.erase(found);
+        sending = startZip(client, sharing, from, device, asked);
         return false;
     }
     if (method != "POST") {
@@ -1235,6 +1329,42 @@ bool serveApi(int client, const FileSharing &sharing, const std::string &from,
         }
         return false;
     }
+    if (route == "/api/zip") {
+        Receiver::ZipRequest asked;
+        const std::string paths = remote::formValue(form, "paths");
+        size_t start = 0;
+        while (start < paths.size()) {
+            size_t end = paths.find('\n', start);
+            if (end == std::string::npos) {
+                end = paths.size();
+            }
+            std::string path;
+            if (!remote::localPath(sharing.root, paths.substr(start, end - start), path) ||
+                isRoot(sharing, path) || !fileops::exists(path)) {
+                sendAll(client, remote::jsonError(400, "Choose files and folders on the SD card."));
+                return false;
+            }
+            asked.paths.push_back(path);
+            start = end + 1;
+        }
+        if (asked.paths.empty()) {
+            sendAll(client, remote::jsonError(400, "Choose what to download."));
+            return false;
+        }
+        asked.hidden = remote::formValue(form, "hidden") == "1";
+        asked.from = from;
+        asked.madeMs = nowMs();
+        asked.id = std::to_string(++zipCount) + "-" + std::to_string(asked.madeMs % 1000000);
+        if (zips.size() >= MaxZipRequests) {
+            zips.erase(zips.begin());
+        }
+        zips.push_back(asked);
+        std::string name;
+        zipFolder(sharing, asked.paths, name);
+        sendJson(client, "{\"id\":" + remote::jsonString(asked.id) +
+                             ",\"name\":" + remote::jsonString(name) + "}");
+        return false;
+    }
     if (route == "/api/install") {
         const std::string paths = remote::formValue(form, "paths");
         size_t start = 0;
@@ -1308,7 +1438,9 @@ void Receiver::close()
     // Without reports: the app may already be going. Leaving Receive stops
     // them through FileSharing::cancelled, which reports them.
     for (const std::unique_ptr<OutgoingFile> &file : sending_) {
-        std::fclose(file->file);
+        if (file->file != nullptr) {
+            std::fclose(file->file);
+        }
         closeSocket(file->client);
         if (file->counts && sharing_.working) {
             sharing_.working(false);
@@ -1436,7 +1568,8 @@ bool Receiver::pump(OutgoingFile &file, short events)
             file.pending.resize(static_cast<size_t>(
                 std::min<uint64_t>(ReadChunk, file.size - file.read)));
             const size_t got =
-                std::fread(&file.pending[0], 1, file.pending.size(), file.file);
+                file.zip ? file.zip->read(&file.pending[0], file.pending.size())
+                         : std::fread(&file.pending[0], 1, file.pending.size(), file.file);
             if (got == 0) {
                 finish(file, false);
                 return false;
@@ -1468,8 +1601,11 @@ bool Receiver::pump(OutgoingFile &file, short events)
 
 void Receiver::finish(OutgoingFile &file, bool ok)
 {
-    std::fclose(file.file);
-    file.file = nullptr;
+    if (file.file != nullptr) {
+        std::fclose(file.file);
+        file.file = nullptr;
+    }
+    file.zip.reset();
     file.reporter->finish(ok);
     if (ok) {
         closeClient(file.client);
@@ -1563,7 +1699,7 @@ bool Receiver::serveWeb(int client, const std::string &from, Received &out)
     std::unique_ptr<OutgoingFile> sending;
     if (request.path.compare(0, 5, "/api/") == 0) {
         got = serveApi(client, sharing_, from, request, data, bodyStart,
-                       deadline, out, sending);
+                       deadline, out, sending, zips_, zipCount_);
         if (sending) {
             // The request goes on for as long as the file goes out.
             sending->counts = counts;

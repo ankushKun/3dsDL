@@ -1257,6 +1257,7 @@ function actionsFor(paths) {
     else if (MEDIA.has(x)) add('Open', 'eye', () => window.open(fileUrl(p), '_blank'), {main: true});
     add('Download', 'download', () => download(p, e), {main: !list.length, id: 'download'});
   } else if (cias.length) add(cias.length === paths.length ? 'Install on 3DS' : 'Install ' + plural(cias.length, 'CIA'), 'install', () => install(cias), {main: true});
+  if (!one || e.dir) add('Download', 'download', () => downloadZip(paths), {id: 'download'});
   if (one) add('Rename', 'rename', () => rename(p));
   add('Move To...', 'move', () => pickFolder(paths, false), {id: 'move'});
   add('Copy To...', 'copy', () => pickFolder(paths, true), {id: 'copyto'});
@@ -1508,6 +1509,19 @@ function download(path, e) {
   document.body.append(a);
   a.click();
   a.remove();
+}
+// A folder, or several things, come down as one ZIP the 3DS makes as it
+// sends: the page names them first, then the browser saves it.
+async function downloadZip(paths) {
+  try {
+    const j = await api('POST', '/api/zip', {paths: paths.join('\n'), hidden: F.hidden ? '1' : ''});
+    const a = document.createElement('a');
+    a.href = '/api/zip?id=' + enc(j.id);
+    a.download = j.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+  } catch (e) { fail(e); }
 }
 function copyText(text) {
   const done = () => toast('Copied ' + text, 'good');
