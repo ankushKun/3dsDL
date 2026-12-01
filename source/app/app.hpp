@@ -214,6 +214,9 @@ private:
     // a worker at start, taken in by the frame hook, saved when Files closes
     // and when 3dsDL does.
     void startIndexLoad();
+    // Deletes unfinished downloads that nothing can resume, and uploads that
+    // never finished, which would otherwise take room unseen.
+    void sweepPartials();
     void pollIndex();
     void saveIndex();
     // Waits, with a progress bar, until everything is read; false, after

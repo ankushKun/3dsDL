@@ -337,6 +337,8 @@ with a few hundred files.
     rename, upload and delete in that folder: the console's list follows
     within a second or two. Moving the folder itself away lands Files on
     the nearest folder still there.
+58p. Pull the power during a download, start 3dsDL again: log.txt has
+    `downloads.swept` and the hidden part file is gone.
 
 ### Saves, tickets and sounds
 

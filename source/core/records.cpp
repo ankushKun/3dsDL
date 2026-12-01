@@ -441,6 +441,13 @@ PartialPaths partialPaths(const std::string &folder, const std::string &url)
     return {stem + ".part", stem + ".resume"};
 }
 
+bool isPartialName(const std::string &name)
+{
+    return text::startsWithNoCase(name, ".3dsdl-") &&
+           (text::endsWithNoCase(name, ".part") ||
+            text::endsWithNoCase(name, ".resume"));
+}
+
 int64_t contentRangeTotal(const std::string &value)
 {
     const size_t slash = value.rfind('/');

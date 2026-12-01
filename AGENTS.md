@@ -53,6 +53,7 @@ A Nintendo 3DS homebrew app (C++17, libctru, citro2d) that downloads files, inst
 
 - Google Drive links download through `url::driveDownload`, the direct link with Drive's large-file question answered, and a Drive page reached through a redirect restarts the lead once with it. Drive's HTML is never saved as the file.
 - While the confirm screen is up, `tasks::warmUp` readies the link (`net::warmUp`): it only connects, which puts DNS and a TLS session in the shared cache, except a GitHub release file, which it follows to its first byte. Never ask an unknown link for anything before the person says Download, since some links work only once.
+- A failed download keeps its part file for its History entry to resume or remove. Start-up deletes any part file no resumable History entry names, and Receive's unfinished upload (`App::sweepPartials`, `isPartialName`), since a crash or power cut leaves them hidden and with no entry (`downloads.swept`).
 - `download.done` and `.failed` log where the first connection's time went before its first byte: `dnsMs`, `connectMs`, `tlsMs`, `waitMs` and `redirects`.
 
 ## Testing in Azahar

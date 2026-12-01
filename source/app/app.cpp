@@ -178,6 +178,7 @@ App::App()
         }
     }
     startIndexLoad();
+    sweepPartials();
     ui::setFrameHook([this]() {
         awake::update();
         led::update(awake::isLidClosed());
@@ -1992,6 +1993,47 @@ void App::historyScreen()
             storage::saveHistory(history_);
             break;
         }
+    }
+}
+
+// At start-up, before anything downloads or Receive opens: a crash or a
+// power cut leaves the part file of what was running with no History entry
+// to resume or remove it, and the parts are hidden.
+void App::sweepPartials()
+{
+    const u64 started = osGetTime();
+    // Named as the download engine names them.
+    std::set<std::string> folders = {naming::normaliseFolder(settings_.destination),
+                                     storage::DataFolder};
+    std::set<std::string> resumable;
+    for (const HistoryEntry &entry : history_) {
+        const std::string folder = naming::normaliseFolder(entry.folder);
+        folders.insert(folder);
+        if (entry.resumable) {
+            const PartialPaths paths = partialPaths(folder, text::trim(entry.url));
+            resumable.insert(text::lower(paths.data));
+            resumable.insert(text::lower(paths.info));
+        }
+    }
+    uint64_t files = 0;
+    uint64_t bytes = 0;
+    for (const std::string &folder : folders) {
+        bool ok = false;
+        for (const fs::Entry &entry : fs::listEntries(folder, &ok, true, false)) {
+            const std::string path = folder + entry.name;
+            if (entry.folder || !isPartialName(entry.name) ||
+                resumable.count(text::lower(path)) != 0 || !fs::removeFile(path)) {
+                continue;
+            }
+            sdChanged(path);
+            ++files;
+            bytes += entry.size > 0 ? static_cast<uint64_t>(entry.size) : 0;
+        }
+    }
+    if (files > 0) {
+        logging::info("downloads.swept", {{"files", files},
+                                          {"bytes", bytes},
+                                          {"ms", osGetTime() - started}});
     }
 }
 
