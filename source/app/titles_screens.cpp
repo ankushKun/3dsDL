@@ -652,12 +652,21 @@ void App::titlesScreen()
         library::Loader &loader;
         ~StopReading() { loader.stop(); }
     } stopReading {libraryLoader_};
+    // The homebrew apps on the card, for the row pinned first (issue #30).
+    homebrewReader_.start();
+    struct StopHomebrew {
+        HomebrewReader &reader;
+        ~StopHomebrew() { reader.stop(); }
+    } stopHomebrew {homebrewReader_};
     const std::vector<std::string> folders = checkpointFolders();
 
     int cursor = 0;
     std::string follow; // a row to land on once the list is built again
     while (ui::keepRunning() && !quit_) {
         std::vector<titles::Group> shown;
+        std::vector<HomebrewApp> apps;
+        uint32_t appsSeen = 0;
+        bool pinned = false; // the Homebrew row leads the list
         ui::ListSpec spec;
         spec.title = "Titles";
         spec.emptyText = "No software installed.";
@@ -665,9 +674,11 @@ void App::titlesScreen()
         spec.action = "Options";
         spec.actionKey = "Y";
         spec.actionKeys = KEY_Y;
+        spec.extraKeys = KEY_R; // the Homebrew list, as the top screen says
         uint32_t seen = libraryGeneration_ - 1;
         spec.update = [&]() {
-            if (seen == libraryGeneration_) {
+            const bool appsChanged = homebrewReader_.take(apps, appsSeen);
+            if (seen == libraryGeneration_ && !appsChanged) {
                 return false;
             }
             seen = libraryGeneration_;
@@ -682,6 +693,16 @@ void App::titlesScreen()
             }
             titles::sortGroups(shown, settings_.titleSort, settings_.titleSortReverse);
             spec.items.clear();
+            pinned = !apps.empty();
+            if (pinned) {
+                ui::ListItem item;
+                item.key = "homebrew";
+                item.label = "Homebrew";
+                item.icon = ui::Icon::App;
+                item.iconColor = ui::color::IconGreen;
+                item.detail = plural(apps.size(), "app");
+                spec.items.push_back(item);
+            }
             size_t software = 0;
             uint64_t bytes = 0;
             for (const titles::Group &group : shown) {
@@ -708,8 +729,8 @@ void App::titlesScreen()
             return true;
         };
         spec.update();
-        for (size_t row = 0; !follow.empty() && row < shown.size(); ++row) {
-            if (titleKey(shown[row]) == follow) {
+        for (size_t row = 0; !follow.empty() && row < spec.items.size(); ++row) {
+            if (spec.items[row].key == follow) {
                 cursor = static_cast<int>(row);
             }
         }
@@ -721,20 +742,37 @@ void App::titlesScreen()
         spec.drawTop = [&](int highlighted) {
             const std::string order = screens::sortDescription(
                 settings_.titleSort, settings_.titleSortReverse);
-            if (highlighted < 0 || highlighted >= static_cast<int>(shown.size())) {
+            const int group = highlighted - (pinned ? 1 : 0);
+            if (pinned && highlighted == 0) {
+                uint64_t bytes = 0;
+                for (const HomebrewApp &app : apps) {
+                    bytes += app.file.size;
+                }
+                ui::drawTopChrome("Titles", ui::Icon::GameCard, ui::color::IconBlue,
+                                  order);
+                ui::drawPanel();
+                ui::drawFacts({{"Homebrew", plural(apps.size(), "app")},
+                               {"Size", units::bytes(bytes)},
+                               {"Folder", "sdmc:/3ds/"}});
+            } else if (group < 0 || group >= static_cast<int>(shown.size())) {
                 ui::drawTopChrome("Titles", ui::Icon::GameCard, ui::color::IconBlue,
                                   order);
                 ui::drawPanel();
                 ui::drawEmblem(ui::Icon::GameCard, ui::color::IconBlue);
-                return;
+            } else {
+                drawGroupTop("Titles", shown[group], library_, order);
             }
-            drawGroupTop("Titles", shown[highlighted], library_, order);
+            ui::drawShoulderKeys({}, {"Homebrew"});
         };
         const ui::ListResult result = ui::runList(spec, cursor);
-        const bool onRow =
-            result.index >= 0 && result.index < static_cast<int>(shown.size());
-        if (onRow) {
-            follow = titleKey(shown[result.index]);
+        const int group = result.index - (pinned ? 1 : 0);
+        const bool onRow = group >= 0 && group < static_cast<int>(shown.size());
+        if (result.index >= 0 && result.index < static_cast<int>(spec.items.size())) {
+            follow = spec.items[result.index].key;
+        }
+        if (result.key == KEY_R || (result.key == KEY_A && pinned && result.index == 0)) {
+            homebrewScreen();
+            continue;
         }
         if (result.key == KEY_X) {
             titleSortScreen();
@@ -747,7 +785,7 @@ void App::titlesScreen()
         if (result.key != KEY_A || !onRow) {
             return;
         }
-        titlePage(follow, folders);
+        titlePage(titleKey(shown[group]), folders);
     }
 }
 

@@ -5,6 +5,7 @@
 #include "download_engine.hpp"
 #include "file_index.hpp"
 #include "file_types.hpp"
+#include "homebrew_reader.hpp"
 #include "library.hpp"
 #include "savedata.hpp"
 #include "platform.hpp"
@@ -134,6 +135,10 @@ private:
     // Files, then saves the index if it changed. select, when given, is the
     // entry to open Files on, highlighted in its folder.
     void filesScreen(const std::string &select = "");
+    // The .3dsx apps in sdmc:/3ds/ (issue #30), from homebrewReader_, and
+    // what can be done with one.
+    void homebrewScreen();
+    void homebrewPage(const HomebrewApp &app);
     void browseFiles(const std::string &select = "");
     // Stars path (see favorites.hpp) or takes its star away, and says so.
     void toggleFavorite(const std::string &path);
@@ -354,6 +359,7 @@ private:
     bool clipboardCut_ = false;
     library::Snapshot library_;
     library::Loader libraryLoader_;
+    HomebrewReader homebrewReader_; // while Titles is open
     // Goes up each time library_ changes, so screens know to look again.
     uint32_t libraryGeneration_ = 0;
     // What Files has read of the SD card this session.

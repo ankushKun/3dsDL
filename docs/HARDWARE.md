@@ -239,6 +239,10 @@ with a few hundred files.
 46. Titles lists every installed game, update and DLC with the right icon,
     name, version and size, including DSiWare in the system memory, and no
     system titles. The CIA build can read every icon (FS access rights).
+46a. Titles leads with a Homebrew row counting the apps in /3ds/; it and R
+    open the Homebrew list with names and icons. Start opens an app (CIA
+    build: with the Homebrew Launcher's title set in Rosalina), Show in
+    Files lands on its file, Delete removes it and the list follows.
 47. Launch from Software starts the game. Get Seed on a seed-encrypted game
     adds its seed, and the game then starts.
 48. Delete an update: the game stays and goes back to its first version.

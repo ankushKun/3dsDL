@@ -3796,3 +3796,111 @@ void App::textEditor(const std::string &path)
         ui::endFrame();
     }
 }
+
+namespace {
+
+// An app's name from its SMDH, or its file's name without ".3dsx".
+std::string homebrewName(const HomebrewApp &app)
+{
+    if (!app.meta.name.empty()) {
+        return app.meta.name;
+    }
+    const std::string file = basename(app.file.path);
+    return file.size() > 5 ? file.substr(0, file.size() - 5) : file;
+}
+
+void drawHomebrewTop(const HomebrewApp &app)
+{
+    ui::drawTopChrome("Homebrew", ui::Icon::App, ui::color::IconGreen);
+    drawEntryPanel(app.meta.icon, Kind::Homebrew, homebrewName(app),
+                   app.meta.publisher.empty() ? basename(app.file.path)
+                                              : app.meta.publisher,
+                   {{"Type", "Homebrew app"},
+                    {"File", app.file.path.substr(5)},
+                    {"Size", units::bytes(app.file.size)}});
+}
+
+} // namespace
+
+void App::homebrewScreen()
+{
+    int cursor = 0;
+    std::string follow; // the app to land on once the list is read again
+    while (ui::keepRunning() && !quit_) {
+        std::vector<HomebrewApp> apps;
+        uint32_t seen = 0;
+        ui::ListSpec spec;
+        spec.title = "Homebrew";
+        spec.emptyText = "No .3dsx files in sdmc:/3ds/.";
+        spec.update = [&]() {
+            if (!homebrewReader_.take(apps, seen)) {
+                return false;
+            }
+            std::stable_sort(apps.begin(), apps.end(),
+                             [](const HomebrewApp &a, const HomebrewApp &b) {
+                                 return text::lower(homebrewName(a)) <
+                                        text::lower(homebrewName(b));
+                             });
+            spec.items.clear();
+            uint64_t bytes = 0;
+            for (const HomebrewApp &app : apps) {
+                ui::ListItem item;
+                item.key = app.file.path;
+                item.label = homebrewName(app);
+                item.icon = ui::Icon::App;
+                item.iconColor = ui::color::IconGreen;
+                item.detail = units::bytes(app.file.size);
+                spec.items.push_back(item);
+                bytes += app.file.size;
+            }
+            spec.heading = plural(apps.size(), "app") + ", " + units::bytes(bytes);
+            return true;
+        };
+        spec.update();
+        for (size_t row = 0; !follow.empty() && row < spec.items.size(); ++row) {
+            if (spec.items[row].key == follow) {
+                cursor = static_cast<int>(row);
+            }
+        }
+        follow.clear();
+        spec.loading = [&]() { return !homebrewReader_.done(); };
+        spec.drawTop = [&](int highlighted) {
+            if (highlighted < 0 || highlighted >= static_cast<int>(apps.size())) {
+                ui::drawTopChrome("Homebrew", ui::Icon::App, ui::color::IconGreen);
+                ui::drawPanel();
+                ui::drawEmblem(ui::Icon::App, ui::color::IconGreen);
+                return;
+            }
+            drawHomebrewTop(apps[highlighted]);
+        };
+        const ui::ListResult result = ui::runList(spec, cursor);
+        if (result.key != KEY_A || result.index < 0 ||
+            result.index >= static_cast<int>(apps.size())) {
+            return;
+        }
+        follow = apps[result.index].file.path;
+        homebrewPage(apps[result.index]);
+    }
+}
+
+void App::homebrewPage(const HomebrewApp &app)
+{
+    const std::vector<ui::MenuItem> items = {
+        {"Start", false, true, ui::Icon::App, ui::color::IconGreen},
+        {"Show in Files", false, true, ui::Icon::Folder, ui::color::IconOrange},
+        {"Delete", true, true, ui::Icon::Trash, ui::color::IconRed}};
+    const int choice = ui::menu(items, [&](int) { drawHomebrewTop(app); });
+    if (choice == 0) {
+        std::string error;
+        if (startHomebrew(app.file.path, error)) {
+            quit_ = true;
+        } else {
+            ui::message("Cannot Start", error, ui::Tone::Error);
+        }
+    } else if (choice == 1) {
+        filesScreen(app.file.path);
+        homebrewReader_.start(); // Files may have changed what is there
+    } else if (choice == 2 && deleteEntries({app.file.path})) {
+        homebrewReader_.start();
+    }
+}
