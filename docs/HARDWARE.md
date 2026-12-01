@@ -171,6 +171,10 @@ installed, and a game older than the installed version.
     shows "ZCIA" with its icon and name in Files and installs from there,
     from the Receive page and after downloading it, and the game starts.
     Note how long a game of 1 GiB or more takes next to its `.cia`.
+36c. A replacement keyboard CIA asks with a red Install Anyway, installs,
+    and typing in 3dsDL and System Settings uses it. A HOME Menu or
+    firmware CIA is refused, and an older keyboard than the installed one
+    is refused without asking.
 
 ### Files
 

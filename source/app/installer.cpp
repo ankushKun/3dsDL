@@ -419,8 +419,9 @@ bool StreamInstall::begin()
 {
     const cia::Info &info = stream_.info();
     if (cia::isSystemTitle(info.titleId)) {
-        result_.message = "This is a system title. 3dsDL does not install "
-                          "them.";
+        // The warning a system title needs cannot be asked mid-download.
+        result_.message = "This is a system title. Download it, then install "
+                          "it from Files.";
         return false;
     }
     startTime_ = osGetTime();

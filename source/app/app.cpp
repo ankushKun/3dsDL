@@ -1216,14 +1216,15 @@ bool App::installCia(const std::string &path, const cia::Info &info,
         }
         return stopped(installer::unavailableReason());
     }
-    if (cia::isSystemTitle(info.titleId)) {
+    const bool system = cia::isSystemTitle(info.titleId);
+    if (system && cia::systemTitleRefused(info.titleId)) {
         if (sayFailures) {
             ui::message("Not installed",
-                        "3dsDL does not install system titles. A broken one "
-                        "can stop the console from starting.",
+                        "3dsDL does not install this system title. The console "
+                        "needs it to start.",
                         ui::Tone::Error, cia::titleIdText(info.titleId));
         }
-        return stopped("3dsDL does not install system titles.");
+        return stopped("3dsDL does not install this system title.");
     }
 
     bool isNew3ds = false;
@@ -1249,6 +1250,37 @@ bool App::installCia(const std::string &path, const cia::Info &info,
     uint16_t installed = 0;
     const bool isInstalled = installer::installedVersion(info.titleId,
                                                          installed);
+    if (system) {
+        // Only a newer version goes in over a system title, which is never
+        // removed to make way for the same or an older one.
+        if (isInstalled && installed >= info.version) {
+            const std::string reason =
+                "The console has " +
+                screens::titleVersion(info.titleId, installed) +
+                " of it, and 3dsDL never removes system titles.";
+            if (sayFailures) {
+                ui::message("Not installed", reason, ui::Tone::Error, name);
+            }
+            return stopped(reason);
+        }
+        ui::Dialog dialog;
+        dialog.header = "install";
+        dialog.title = name + " replaces part of the console's own software.";
+        dialog.tone = ui::Tone::Error;
+        dialog.icon = ui::showIcon(info.smdh.icon);
+        dialog.body.push_back({cia::titleIdText(info.titleId) +
+                                   "\nIf it is broken, the console can stop "
+                                   "working properly until it is restored.",
+                               ui::color::Text, 0.48f, 3});
+        dialog.buttons = {"Install Anyway", "Cancel"};
+        dialog.dangerous = 0;
+        dialog.initial = 1;
+        dialog.cancelButton = 1;
+        if (ui::choose(dialog) != 0) {
+            return stopped("It is a system title, and Cancel was chosen on the "
+                           "3DS.");
+        }
+    }
     // Whatever shares the file's title ID gets replaced, and ROM hacks often
     // share their game's, so the installed software is named by its own
     // icon when it has one.
@@ -1398,7 +1430,7 @@ bool App::installCia(const std::string &path, const cia::Info &info,
                                 !removeFirst);
         if (result.outcome == installer::Outcome::Failed &&
             result.versionRefused && isInstalled && !removeFirst &&
-            !isRunning &&
+            !isRunning && !system &&
             ui::keepRunning() &&
             confirmReplace(currentName + " is already installed")) {
             removeFirst = true;
