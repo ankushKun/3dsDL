@@ -314,9 +314,60 @@ void App::deleteUnusedTickets()
         reloadLibrary();
         return;
     }
-    if (!confirmDanger("Delete",
-                       "Delete " + plural(unused.size(), "unused ticket") + "?",
-                       "Delete")) {
+    // Tickets bought on this 3DS are the only local record of the purchase,
+    // so the bulk delete offers to leave them behind (issue #60). Read once:
+    // asking per ticket is what made this screen slow before.
+    std::set<uint64_t> personal;
+    tasks::busy("Tickets", "Looking at the tickets...",
+                [&]() { personal = library::personalTickets(); });
+    size_t bought = 0;
+    for (const uint64_t ticket : unused) {
+        bought += personal.count(ticket) != 0 ? 1 : 0;
+    }
+    size_t kept = 0;
+    if (bought > 0) {
+        ui::Dialog dialog;
+        dialog.header = "Tickets";
+        dialog.title = "Delete " + plural(unused.size(), "unused ticket") + "?";
+        dialog.tone = ui::Tone::Warning;
+        dialog.body.push_back(
+            {"Tickets bought on this 3DS are the only local record of the "
+             "purchase. Keeping them leaves the others to delete."});
+        dialog.buttons = {"Delete All", "Keep Bought Here", "Cancel"};
+        dialog.dangerous = 0;
+        dialog.initial = 1;
+        dialog.cancelButton = 2;
+        dialog.drawTop = [&]() {
+            ui::drawTopChrome("Tickets", ui::Icon::Lock, ui::color::IconGrey);
+            ui::drawPanel();
+            ui::drawFacts({{"Unused", plural(unused.size(), "ticket")},
+                           {"Bought here", plural(bought, "ticket"),
+                            ui::color::Badge}});
+        };
+        const int choice = ui::choose(dialog);
+        if (choice != 0 && choice != 1) {
+            return;
+        }
+        if (choice == 1) {
+            unused.erase(std::remove_if(unused.begin(), unused.end(),
+                                        [&](uint64_t id) {
+                                            return personal.count(id) != 0;
+                                        }),
+                         unused.end());
+            kept = bought;
+            if (unused.empty()) {
+                ui::message("Nothing Deleted",
+                            "Every unused ticket was bought on this 3DS; all "
+                            "were kept.",
+                            ui::Tone::Info);
+                reloadLibrary();
+                return;
+            }
+        }
+    } else if (!confirmDanger("Delete",
+                              "Delete " + plural(unused.size(), "unused ticket") +
+                                  "?",
+                              "Delete")) {
         return;
     }
     size_t deleted = 0;
@@ -361,9 +412,11 @@ void App::deleteUnusedTickets()
             false);
     }
     if (deleted == unused.size()) {
-        ui::message("Tickets Deleted", plural(deleted, "unused ticket") +
-                                           " deleted.",
-                    ui::Tone::Success);
+        std::string text = plural(deleted, "unused ticket") + " deleted.";
+        if (kept > 0) {
+            text += " " + plural(kept, "ticket") + " bought on this 3DS kept.";
+        }
+        ui::message("Tickets Deleted", text, ui::Tone::Success);
     } else {
         ui::message("Some Tickets Remain",
                     plural(deleted, "ticket") + " of " +
