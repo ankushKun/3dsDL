@@ -1784,18 +1784,18 @@ addEventListener('drop', async e => {
   if (!target) return;
   e.preventDefault();
   if (types.includes(DRAG)) { const paths = dragging; dragging = []; return transfer(paths, target.dataset.drop, copyKey(e)); }
-  // Each dropped item keeps its folders when the browser can walk it; one it
-  // cannot walk goes up on its own, without taking the others' folders away.
-  // The items are only readable until the first await.
-  const into = target.id === 'pane' ? F.cwd : target.dataset.drop, out = [];
+  // Each dropped item keeps its folders, empty ones too, when the browser can
+  // walk it; one it cannot walk goes up on its own, without taking the
+  // others' folders away. The items are only readable until the first await.
+  const into = target.id === 'pane' ? F.cwd : target.dataset.drop, out = {files: [], folders: [], failed: 0};
   const dropped = [...e.dataTransfer.items].filter(i => i.kind === 'file')
     .map(i => ({entry: i.webkitGetAsEntry && i.webkitGetAsEntry(), file: i.getAsFile()}));
   if (!dropped.some(d => d.entry)) return pick(e.dataTransfer.files, into);
   for (const d of dropped) {
     if (d.entry) await walk(d.entry, into, out);
-    else if (d.file) out.push({file: d.file, path: join(into, d.file.name)});
+    else if (d.file) out.files.push({file: d.file, path: join(into, d.file.name)});
   }
-  plan(out, into);
+  plan(out.files, into, out.folders, out.failed);
 });
 
 // --- Pictures and text ---------------------------------------------------------------
@@ -1901,12 +1901,18 @@ $('#etext').addEventListener('keydown', e => {
 
 // --- Uploads -----------------------------------------------------------------------
 const U = {items: [], current: null, pill: '', made: new Set(), arrived: [], sent: 0, ms: 0};
-async function plan(files, into = F.cwd) {
-  if (!files.length) return;
+// empty are folders to make that no file goes into.
+async function plan(files, into = F.cwd, empty = [], failed = 0) {
+  if (failed) toast(plural(failed, 'item') + ' could not be read.', 'bad');
+  if (!files.length && !empty.length) return;
   // Folders made for an earlier batch may have been deleted since.
   U.made.clear();
+  // A folder that something else goes into is made for that anyway.
+  const holds = new Set();
+  for (const p of [...files.map(f => f.path), ...empty]) for (let d = parent(p); d.length > into.length && !holds.has(d); d = parent(d)) holds.add(d);
+  empty = [...new Set(empty)].filter(d => !holds.has(d));
   const dirs = new Map();
-  for (const f of files) dirs.set(parent(f.path), null);
+  for (const p of [...files.map(f => f.path), ...empty]) dirs.set(parent(p), null);
   let checked = 0;
   if (dirs.size > 3) toast('Checking ' + dirs.size + ' folders on the 3DS...');
   for (const d of dirs.keys()) {
@@ -1924,6 +1930,10 @@ async function plan(files, into = F.cwd) {
   const there = f => dirs.get(parent(f.path)), card = f => there(f).get(base(f.path));
   const blocked = files.find(f => card(f) && card(f).dir);
   if (blocked) return ask('Cannot upload', 'A folder already has the name ' + blocked.path + '.', {buttons: ['OK']});
+  const onCard = d => dirs.get(parent(d)).get(base(d)), taken = empty.find(d => onCard(d) && !onCard(d).dir);
+  if (taken) return ask('Cannot upload', 'A file already has the name ' + taken + '.', {buttons: ['OK']});
+  const had = empty.length;
+  empty = empty.filter(d => !onCard(d));
   const clash = files.filter(f => card(f));
   let skip = new Set();
   if (clash.length) {
@@ -1939,11 +1949,25 @@ async function plan(files, into = F.cwd) {
     else for (const f of clash) if (c.has(f)) f.replace = true; else skip.add(f);
   }
   files = files.filter(f => !skip.has(f));
-  if (!files.length) return toast(clash.length ? 'Nothing to send: the SD card already has all of them.' : 'Nothing to send.');
+  if (!files.length && !empty.length) return toast(clash.length || had ? 'Nothing to send: the SD card already has all of them.' : 'Nothing to send.');
   const need = files.reduce((n, f) => n + f.file.size, 0);
   if (F.free >= 0 && need > F.free) return ask('Not enough space', 'These need ' + size(need) + ' and the SD card has ' + size(F.free) + ' free.', {buttons: ['OK']});
   const big = files.find(f => f.file.size > 4294967295);
   if (big) return ask('Too big for the SD card', base(big.path) + " is 4 GiB or more, which the SD card's FAT32 cannot hold.", {buttons: ['OK']});
+  if (empty.length) {
+    if (empty.length > 3) toast('Making ' + empty.length + ' folders...');
+    for (const d of empty) {
+      try { await api('POST', '/api/folder', {path: d}, 0, {retry: true}); } catch (e) {
+        if (!e.quiet) ask('Cannot upload', 'Could not make ' + d + ': ' + e.message, {buttons: ['OK']});
+        return;
+      }
+    }
+    const here = F.cwd === '/' ? '/' : F.cwd + '/';
+    const tops = empty.filter(d => d.startsWith(here)).map(d => join(F.cwd, d.slice(here.length).split('/')[0]));
+    const fresh = tops.filter(t => !F.entries.some(e => e.name === base(t)));
+    if (fresh.length) { fresh.forEach(t => F.fresh.add(t)); load(F.cwd, true, 0); }
+    if (!files.length) return toast('Made ' + plural(empty.length, 'folder'), 'good');
+  }
   // The console lists what arrives: each file says which drop it is part
   // of, and a folder dropped whole goes there as one row.
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), top = into === '/' ? '/' : into + '/', folders = new Map();
@@ -2170,17 +2194,36 @@ $('#upclear').onclick = () => {
 $('#offer').checked = store.get('offer', true);
 $('#offer').onchange = () => store.set('offer', $('#offer').checked);
 addEventListener('beforeunload', e => { if (U.items.some(f => f.state === 'wait' || f.state === 'up')) { e.preventDefault(); e.returnValue = ''; } });
-const pick = (list, into = F.cwd) => plan([...list].map(file => ({file, path: join(into, file.webkitRelativePath || file.name)})), into);
+// What computers leave in folders by themselves. Never sent from inside a
+// folder; a folder that holds only these is made empty.
+const CLUTTER = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
+const clutter = name => CLUTTER.has(name.toLowerCase());
+// The folder picker lists files only, so it cannot see an empty folder.
+function pick(list, into = F.cwd) {
+  const files = [], empty = [];
+  for (const file of list) {
+    const path = join(into, file.webkitRelativePath || file.name);
+    if (file.webkitRelativePath && clutter(file.name)) empty.push(parent(path));
+    else files.push({file, path});
+  }
+  plan(files, into, empty);
+}
 $('#pick').onchange = e => { pick(e.target.files); e.target.value = ''; };
 if ($('#pickdir')) $('#pickdir').onchange = e => { pick(e.target.files); e.target.value = ''; };
+// Adds entry's files to out.files, its empty folders to out.folders, and
+// counts in out.failed what the browser could not read.
 function walk(entry, dir, out) {
   return new Promise(resolve => {
-    if (entry.isFile) entry.file(file => { out.push({file, path: join(dir, file.name)}); resolve(); }, () => resolve());
+    if (entry.isFile) entry.file(file => { out.files.push({file, path: join(dir, file.name)}); resolve(); }, () => { out.failed++; resolve(); });
     else if (entry.isDirectory) {
-      const reader = entry.createReader(), all = [];
+      const reader = entry.createReader(), all = [], path = join(dir, entry.name);
       const more = () => reader.readEntries(async got => {
-        if (got.length) { all.push(...got); more(); } else { for (const g of all) await walk(g, join(dir, entry.name), out); resolve(); }
-      }, () => resolve());
+        if (got.length) { all.push(...got); return more(); }
+        const kept = all.filter(g => !(g.isFile && clutter(g.name)));
+        if (!kept.length) out.folders.push(path);
+        for (const g of kept) await walk(g, path, out);
+        resolve();
+      }, () => { out.failed++; resolve(); });
       more();
     } else resolve();
   });
