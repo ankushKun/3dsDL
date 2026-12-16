@@ -162,6 +162,12 @@ manager and title management, is in [docs/INSTALLER-PLAN.md](docs/INSTALLER-PLAN
       with the lid closed; Google Drive links; Always Allow for a browser;
       faster connections; hold to select in Files; stars from the page;
       the battery's percentage.
+- [x] 0.10.1: Installs can be stopped again; a stop in a batch asks Skip
+      This One or Stop All; system apps and applets install after a
+      warning; the page saves a folder as one ZIP, downloads side by side
+      and keeps a dropped folder's empty folders; a Homebrew list in
+      Titles; Files' path taps; start-up clears part files nothing can
+      resume.
 - [x] Hardware pass on a New 3DS (items 58a to 58f in
       [docs/HARDWARE.md](docs/HARDWARE.md)).
 
