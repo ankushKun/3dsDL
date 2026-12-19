@@ -534,7 +534,7 @@ html = f"""
           <img id="e-icon" src="assets/brand/icon-1024.png" alt="" />
           <div id="e-word" class="t-hero"><span>3</span><span>d</span><span>s</span><span class="blue">D</span><span class="blue">L</span></div>
           <div id="e-line"><div class="t-story">{words("Scan it in FBI.")}</div><div class="t-story blue">{words("One last time.")}</div></div>
-          <div id="e-url" class="t-code">ankush.one/3dsDL</div>
+          <div id="e-url" class="t-code">ankushkun.com/3dsDL</div>
           <div id="e-tags"><div class="tag good">Free</div><div class="tag">Open source</div><div class="tag">GPLv3</div></div>
           <div id="e-qr"><img src="assets/qr/install-cia.svg" alt="" /></div>
           <div id="e-cap" class="t-line">In FBI: Remote Install, then Scan QR Code</div>

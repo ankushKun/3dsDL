@@ -417,8 +417,8 @@ dialog.sheet{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:20px 20px
 </style></head><body>
 <div class="app">
 <aside class="side" id="side">
-<div class="brand"><a class="logo" href="https://ankush.one/3dsDL/" target="_blank" rel="noopener"><img class="logoimg" alt=""><b>3dsDL</b></a>
-<nav class="ext" id="ext"><a href="https://ankush.one/3dsDL/" target="_blank" rel="noopener">Website</a><a href="https://github.com/ankushKun/3dsDL" target="_blank" rel="noopener">GitHub</a></nav>
+<div class="brand"><a class="logo" href="https://ankushkun.com/3dsDL/" target="_blank" rel="noopener"><img class="logoimg" alt=""><b>3dsDL</b></a>
+<nav class="ext" id="ext"><a href="https://ankushkun.com/3dsDL/" target="_blank" rel="noopener">Website</a><a href="https://github.com/ankushKun/3dsDL" target="_blank" rel="noopener">GitHub</a></nav>
 <div class="pill" data-state="connecting" role="status" aria-live="polite"><i class="dot"></i><span>Connecting...</span></div></div>
 <nav class="nav" aria-label="Receive"><a href="#links" data-view="links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.4 2.3 3.5 5 3.5 8s-1.1 5.7-3.5 8c-2.4-2.3-3.5-5-3.5-8s1.1-5.7 3.5-8z"/></svg><span>Send Links</span></a><a href="#transfers" data-view="transfers"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>Transfers</span><b class="badge" id="tbadge" hidden></b></a></nav>
 <section class="group places"><h3>SD Card</h3><nav class="nav" id="places"><a href="#files:%2F" data-place="/" data-drop="/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3.5v3M12 3.5v3"/></svg><span>SD Card</span></a></nav></section>

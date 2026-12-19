@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://ankush.one/3dsDL/">Website</a> &nbsp;·&nbsp;
+  <a href="https://ankushkun.com/3dsDL/">Website</a> &nbsp;·&nbsp;
   <a href="https://github.com/ankushKun/3dsDL/releases/latest">Download</a> &nbsp;·&nbsp;
   <a href="docs/USAGE.md">Guide</a> &nbsp;·&nbsp;
   <a href="ROADMAP.md">Roadmap</a>
@@ -94,5 +94,5 @@ GPLv3. Bundled components keep their own licenses.
 
 <p align="center">
   <img src="resources/icon-3dsdl.png" width="40" alt=""><br>
-  <sub>Made by <a href="https://ankush.one">ankushKun</a></sub>
+  <sub>Made by <a href="https://ankushkun.com">ankushKun</a></sub>
 </p>
