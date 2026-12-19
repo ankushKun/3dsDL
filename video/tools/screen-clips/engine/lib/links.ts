@@ -12,5 +12,5 @@ export const DEMO_VERSION = '0.2.2';
 // The outro's install code, the same one the README and website show.
 export const INSTALL_CIA_URL = 'https://github.com/ankushKun/3dsDL/releases/latest/download/3dsDL.cia';
 
-export const SITE_URL = 'ankush.one/3dsDL';
+export const SITE_URL = 'ankushkun.com/3dsDL';
 export const REPO_URL = 'github.com/ankushKun/3dsDL';
