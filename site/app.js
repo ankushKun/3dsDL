@@ -6,7 +6,7 @@
 // skipped when reduced motion is requested.
 
 // Analytics: PostHog, in the same project as the rest of ankushkun.com and through the same first-party
-// proxy (pog.ankushkun.com). This site shares the ankushkun.com origin with the others, so a visitor keeps one
+// proxy (api.ankushkun.com). This site shares the ankushkun.com origin with the others, so a visitor keeps one
 // id and one replay session across all of them; the `site` property tells the events apart. Nothing
 // loads on localhost or when the browser sends Global Privacy Control; window.track() and
 // window.trackError() are safe to call either way.
@@ -40,7 +40,7 @@
 
   function init() {
     window.posthog.init("phc_nBvIMuMmaqQkAXL36Bi6eyTRga0A04klevYFyZf4cfc", {
-      api_host: "https://pog.ankushkun.com",
+      api_host: "https://api.ankushkun.com/spot",
       ui_host: "https://eu.posthog.com",
       defaults: "2026-05-30",
       // localStorage + cookie, so return visits join up. Every visitor gets a person profile.
