@@ -53,8 +53,7 @@ from Colby Shores' measurements in
       [docs/HARDWARE.md](docs/HARDWARE.md)).
 
 FBI has had no release since 2.6.1 in 2024, so 3dsDL is taking over its
-job of installing what it downloads. The longer plan, including a full file
-manager and title management, is in [docs/INSTALLER-PLAN.md](docs/INSTALLER-PLAN.md).
+job of installing what it downloads.
 
 ## 0.6: A file manager and the System Look
 

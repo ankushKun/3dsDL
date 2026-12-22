@@ -1,0 +1,18 @@
+{
+  "maxKb": 120,
+  "ignore": [
+    "site/",
+    "video/",
+    "source/quirc/",
+    "source/stb/",
+    "scripts/screen-map/"
+  ],
+  "external": [
+    "showDirectoryPicker",
+    "MBEDTLS_THREADING_C",
+    "verifyVolume"
+  ],
+  "entries": [
+    "video/"
+  ]
+}

@@ -16,6 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Nothing stale in docs or exports
+        run: node scripts/stale-check.mjs
+
       - name: Install test dependencies
         run: |
           sudo apt-get update
