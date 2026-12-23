@@ -22,6 +22,11 @@ bool makeDirectories(const std::string &folder);
 bool readFile(const std::string &path, std::string &contents);
 // Writes through a temporary file so a failed write never truncates path.
 bool writeFile(const std::string &path, const std::string &contents);
+// Writes contents over what path already holds at offset, and onto the card
+// before returning. The file has to exist and reach that far: its size, and
+// with it the card's FAT, stays as it is.
+bool overwriteFile(const std::string &path, uint64_t offset,
+                   const std::string &contents);
 bool removeFile(const std::string &path);
 // Deletes a folder on the SD card and everything in it with one request to
 // the card, which walks it far faster than one path at a time. False where

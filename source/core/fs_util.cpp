@@ -9,6 +9,7 @@
 #include <dirent.h>
 #include <functional>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #ifdef __3DS__
 #include <3ds.h>
@@ -114,6 +115,25 @@ bool writeFile(const std::string &path, const std::string &contents)
         return false;
     }
     return true;
+}
+
+bool overwriteFile(const std::string &path, uint64_t offset,
+                   const std::string &contents)
+{
+    if (fileSize(path) < static_cast<int64_t>(offset + contents.size())) {
+        return false;
+    }
+    FILE *file = std::fopen(path.c_str(), "r+b");
+    if (file == nullptr) {
+        return false;
+    }
+    std::setvbuf(file, nullptr, _IONBF, 0);
+    const bool written =
+        fseeko(file, static_cast<off_t>(offset), SEEK_SET) == 0 &&
+        std::fwrite(contents.data(), 1, contents.size(), file) ==
+            contents.size() &&
+        fsync(fileno(file)) == 0;
+    return std::fclose(file) == 0 && written;
 }
 
 bool removeFile(const std::string &path)

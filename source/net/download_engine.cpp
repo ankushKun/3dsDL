@@ -40,6 +40,8 @@ constexpr int MaxReconnects = 8;
 constexpr uint64_t SplitAlignment = 64 * 1024;
 // New data a split download writes between saves of its progress.
 constexpr uint64_t SaveInterval = 4 * 1024 * 1024;
+// Far more than a sidecar ever needs.
+constexpr int64_t MaxSidecarBytes = 256 * 1024;
 constexpr int PollMilliseconds = 100;
 constexpr uint64_t Unknown = std::numeric_limits<uint64_t>::max();
 
@@ -187,7 +189,28 @@ void saveInfo(Transfer &transfer)
             }
         }
     }
-    if (!fs::writeFile(transfer.paths.info, serializeResumeInfo(info))) {
+    bool saved = false;
+    if (info.split) {
+        ++info.save;
+        const std::string slot = serializeResumeSlot(info);
+        saved = !slot.empty() &&
+                fs::overwriteFile(transfer.paths.info, resumeSlotOffset(info),
+                                  slot);
+        if (!saved) {
+            // The first save, or the ranges outgrew the slots.
+            info.slotBytes = resumeSlotBytes(info);
+            std::string both(static_cast<size_t>(2 * info.slotBytes), '\n');
+            both.replace(static_cast<size_t>(resumeSlotOffset(info)),
+                         static_cast<size_t>(info.slotBytes),
+                         serializeResumeSlot(info));
+            saved = fs::writeFile(transfer.paths.info, both);
+        }
+        transfer.info.save = info.save;
+        transfer.info.slotBytes = info.slotBytes;
+    } else {
+        saved = fs::writeFile(transfer.paths.info, serializeResumeInfo(info));
+    }
+    if (!saved) {
         transfer.keepInfo = false;
         fs::removeFile(transfer.paths.info);
     }
@@ -839,7 +862,10 @@ void run(Transfer &transfer)
             transfer.cancelled = true;
         }
         if (!transfer.cancelled && !transfer.stopped) {
-            if (transfer.split && transfer.unsaved >= SaveInterval) {
+            // The data goes onto the card before the sidecar says it is
+            // there.
+            if (transfer.split && transfer.unsaved >= SaveInterval &&
+                fsync(fileno(transfer.file)) == 0) {
                 saveInfo(transfer);
             }
             schedule(transfer);
@@ -1137,6 +1163,25 @@ uint64_t partialSize(const std::string &folder, const std::string &url)
         done += range.second - range.first;
     }
     return done;
+}
+
+bool recoverPartial(const std::string &folder, const std::string &name,
+                    ResumeInfo &info)
+{
+    const std::string base = naming::normaliseFolder(folder);
+    std::string stored;
+    // Never the data beside it, which can be gigabytes: reading that would
+    // run the console out of memory.
+    if (!text::endsWithNoCase(name, ".resume") ||
+        fs::fileSize(base + name) > MaxSidecarBytes ||
+        !fs::readFile(base + name, stored) || !parseResumeInfo(stored, info) ||
+        info.slotBytes == 0) {
+        return false;
+    }
+    const PartialPaths paths = partialPaths(base, info.url);
+    return text::lower(paths.info) == text::lower(base + name) &&
+           fs::fileSize(paths.data) == static_cast<int64_t>(info.total) &&
+           !ifRangeValidator(info).empty() && partialSize(base, info.url) > 0;
 }
 
 void discardPartial(const std::string &folder, const std::string &url)

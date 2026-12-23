@@ -1998,7 +1998,8 @@ void App::historyScreen()
 
 // At start-up, before anything downloads or Receive opens: a crash or a
 // power cut leaves the part file of what was running with no History entry
-// to resume or remove it, and the parts are hidden.
+// to resume or remove it, and the parts are hidden. What can go on gets its
+// entry; the rest is deleted.
 void App::sweepPartials()
 {
     const u64 started = osGetTime();
@@ -2019,7 +2020,30 @@ void App::sweepPartials()
     uint64_t bytes = 0;
     for (const std::string &folder : folders) {
         bool ok = false;
-        for (const fs::Entry &entry : fs::listEntries(folder, &ok, true, false)) {
+        const std::vector<fs::Entry> entries =
+            fs::listEntries(folder, &ok, true, false);
+        for (const fs::Entry &entry : entries) {
+            ResumeInfo info;
+            if (!settings_.resumeDownloads || entry.folder ||
+                !isPartialName(entry.name) ||
+                resumable.count(text::lower(folder + entry.name)) != 0 ||
+                !net::recoverPartial(folder, entry.name, info)) {
+                continue;
+            }
+            HistoryEntry found =
+                newEntry(info.url, folder, HistoryStatus::Failed);
+            found.message = "Interrupted when 3dsDL closed.";
+            found.name = info.filename;
+            found.resumable = true;
+            found.bytes = net::partialSize(folder, info.url);
+            record(found);
+            const PartialPaths paths = partialPaths(folder, info.url);
+            resumable.insert(text::lower(paths.data));
+            resumable.insert(text::lower(paths.info));
+            logging::info("downloads.recovered", {{"bytes", found.bytes},
+                                                  {"total", info.total}});
+        }
+        for (const fs::Entry &entry : entries) {
             const std::string path = folder + entry.name;
             if (entry.folder || !isPartialName(entry.name) ||
                 resumable.count(text::lower(path)) != 0 || !fs::removeFile(path)) {

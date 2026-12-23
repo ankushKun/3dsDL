@@ -236,6 +236,58 @@ TEST("records: split resume info keeps its done ranges")
                            parsed));
 }
 
+TEST("records: a sidecar's slots outlast a save cut short")
+{
+    ResumeInfo info;
+    info.url = "https://x/f.zip";
+    info.etag = "\"abc\"";
+    info.total = 9000000;
+    info.split = true;
+    info.done = {{0, 4000000}};
+    info.save = 1;
+    info.slotBytes = resumeSlotBytes(info);
+    CHECK_EQ(info.slotBytes % 512, static_cast<uint64_t>(0));
+
+    std::string file(static_cast<size_t>(2 * info.slotBytes), '\n');
+    const auto put = [&]() {
+        const std::string slot = serializeResumeSlot(info);
+        CHECK_EQ(slot.size(), static_cast<size_t>(info.slotBytes));
+        file.replace(static_cast<size_t>(resumeSlotOffset(info)), slot.size(),
+                     slot);
+    };
+    put();
+    ResumeInfo parsed;
+    CHECK(parseResumeInfo(file, parsed));
+    CHECK_EQ(parsed.save, static_cast<uint64_t>(1));
+
+    info.save = 2;
+    info.done = {{0, 8000000}};
+    put();
+    CHECK(parseResumeInfo(file, parsed));
+    CHECK(parsed.split);
+    CHECK_EQ(parsed.url, info.url);
+    CHECK_EQ(parsed.save, static_cast<uint64_t>(2));
+    CHECK_EQ(parsed.slotBytes, info.slotBytes);
+    CHECK_EQ(parsed.done[0].second, static_cast<uint64_t>(8000000));
+
+    // Any byte of the newest slot's text spoiled leaves the one before.
+    const size_t start = static_cast<size_t>(resumeSlotOffset(info));
+    const size_t end = file.find("\n\n", start);
+    for (size_t at = start; at < end; ++at) {
+        std::string torn = file;
+        torn[at] = static_cast<char>(torn[at] ^ 0x55);
+        CHECK(parseResumeInfo(torn, parsed));
+        CHECK_EQ(parsed.save, static_cast<uint64_t>(1));
+        CHECK_EQ(parsed.done[0].second, static_cast<uint64_t>(4000000));
+    }
+
+    // Too many ranges for the slot: the caller makes a bigger one.
+    for (uint64_t index = 1; index < 400; ++index) {
+        info.done.push_back({index * 10000000, index * 10000000 + 1});
+    }
+    CHECK(serializeResumeSlot(info).empty());
+}
+
 TEST("records: partial paths and Content-Range")
 {
     const PartialPaths first = partialPaths("sdmc:/d/", "https://x/a");

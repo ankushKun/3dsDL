@@ -5,6 +5,8 @@
 #include <functional>
 #include <string>
 
+struct ResumeInfo;
+
 // The HTTP(S) download engine. It has no user interface and no libctru
 // dependency, so the 3DS app runs it on a worker thread and the host tests
 // run it against a local fixture server.
@@ -107,6 +109,11 @@ Result download(const Request &request, Observer &observer);
 
 // Size of a kept partial download of url in folder, or 0 when there is none.
 uint64_t partialSize(const std::string &folder, const std::string &url);
+// Whether name in folder is the sidecar of a download a crash or a power cut
+// ended, with enough on the card to go on from. Only a split download's
+// says for sure what had reached the card.
+bool recoverPartial(const std::string &folder, const std::string &name,
+                    ResumeInfo &info);
 void discardPartial(const std::string &folder, const std::string &url);
 
 // A message for the user explaining a libcurl failure. detail is libcurl's
