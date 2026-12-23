@@ -105,9 +105,25 @@ struct ResumeInfo {
     // Otherwise everything in the file is good.
     bool split = false;
     ByteRanges done;
+    // Where a split download's sidecar stands: which save this is, and the
+    // size of each of its two slots. 0 when it has no slots.
+    uint64_t save = 0;
+    uint64_t slotBytes = 0;
 };
 
 std::string serializeResumeInfo(const ResumeInfo &info);
+// A split download's sidecar is saved over and over while it runs, so it
+// never changes size: two slots, written in turn over themselves. That
+// leaves the SD card's FAT and free space alone, and a write cut short only
+// spoils the older slot, as each one carries a checksum.
+//
+// The slot size for info, with room for its done ranges to grow.
+uint64_t resumeSlotBytes(const ResumeInfo &info);
+// info as one slot of info.slotBytes, or "" when it does not fit.
+std::string serializeResumeSlot(const ResumeInfo &info);
+// Where in the file the slot for info.save goes.
+uint64_t resumeSlotOffset(const ResumeInfo &info);
+// Reads both forms. Of two slots, the newest whole one.
 bool parseResumeInfo(const std::string &contents, ResumeInfo &info);
 // The value for an If-Range header: a strong ETag, else Last-Modified, else
 // "" which means the download cannot be resumed safely.

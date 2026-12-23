@@ -12,6 +12,8 @@
 #include <cerrno>
 #include <cstdlib>
 #include <limits>
+#include <set>
+#include <sys/stat.h>
 #include <vector>
 
 // Runs the real download engine against tests/fixtures/server.py. The
@@ -266,6 +268,89 @@ TEST("engine: a split download resumes only the missing pieces")
     CHECK_EQ(second.resumedAt, kept);
     CHECK_EQ(readText(result.partPath), pattern(600000));
     CHECK_EQ(listAll(folder.path()).size(), static_cast<size_t>(1));
+}
+
+TEST("engine: saves while downloading leave the folder and sizes alone")
+{
+    // A save that made, renamed or resized a file would rewrite the SD
+    // card's FAT every 4 MB.
+    struct Watcher : Recorder {
+        std::string info;
+        std::string folder;
+        std::set<ino_t> files;
+        std::set<off_t> sizes;
+        std::set<uint64_t> saves;
+        size_t most = 0;
+        void onProgress(uint64_t bytes, uint64_t whole) override
+        {
+            Recorder::onProgress(bytes, whole);
+            struct stat now {};
+            std::string stored;
+            ResumeInfo read;
+            if (stat(info.c_str(), &now) == 0 &&
+                fs::readFile(info, stored) && parseResumeInfo(stored, read)) {
+                files.insert(now.st_ino);
+                sizes.insert(now.st_size);
+                saves.insert(read.save);
+                most = std::max(most, listAll(folder).size());
+            }
+        }
+    };
+    TempDir folder;
+    Watcher watcher;
+    const std::string path = "/file/14000000?key=in-place";
+    watcher.folder = folder.path();
+    watcher.info =
+        partialPaths(folder.path(), env("FIXTURE_HTTP") + path).info;
+    const net::Result result =
+        net::download(splitRequest(path, folder), watcher);
+    CHECK(result.outcome == net::Outcome::Completed);
+    CHECK(watcher.saves.size() >= 3);
+    CHECK_EQ(watcher.files.size(), static_cast<size_t>(1));
+    CHECK_EQ(watcher.sizes.size(), static_cast<size_t>(1));
+    CHECK_EQ(watcher.most, static_cast<size_t>(2));
+    CHECK_EQ(listAll(folder.path()).size(), static_cast<size_t>(1));
+}
+
+TEST("engine: what a power cut leaves is found and goes on")
+{
+    TempDir folder;
+    Recorder first;
+    first.cancelAfter = 150000;
+    first.keepPartial = true;
+    const std::string path = "/file/600000?slow=1&key=power-cut";
+    const std::string address = env("FIXTURE_HTTP") + path;
+    net::Result result = net::download(splitRequest(path, folder), first);
+    CHECK(result.resumable);
+
+    const PartialPaths paths = partialPaths(folder.path(), address);
+    const std::string name = paths.info.substr(paths.info.rfind('/') + 1);
+    ResumeInfo info;
+    CHECK(net::recoverPartial(folder.path(), name, info));
+    CHECK_EQ(info.url, address);
+    CHECK(!net::recoverPartial(
+        folder.path(), paths.data.substr(paths.data.rfind('/') + 1), info));
+
+    // The data is never read, whatever is in it: it can be gigabytes. Here
+    // it holds what would pass for a sidecar.
+    TempDir other;
+    const PartialPaths decoy = partialPaths(other.path(), address);
+    std::string sidecar;
+    CHECK(fs::readFile(paths.info, sidecar));
+    CHECK(fs::writeFile(decoy.data, sidecar));
+    CHECK(!net::recoverPartial(
+        other.path(), decoy.data.substr(decoy.data.rfind('/') + 1), info));
+    // Nor is a sidecar far too big to be one.
+    CHECK(fs::writeFile(decoy.info, std::string(1024 * 1024, '\n')));
+    CHECK(!net::recoverPartial(
+        other.path(), decoy.info.substr(decoy.info.rfind('/') + 1), info));
+
+    Recorder second;
+    result = net::download(splitRequest(path, folder), second);
+    CHECK(result.outcome == net::Outcome::Completed);
+    CHECK(result.resumed);
+    CHECK_EQ(readText(result.partPath), pattern(600000));
+    CHECK(!net::recoverPartial(folder.path(), name, info));
 }
 
 TEST("engine: Content-Disposition names win over the URL")

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <sstream>
 
 namespace {
@@ -17,6 +18,10 @@ constexpr const char *ResumeHeader = "3dsDL-resume 1";
 // Split downloads use a new version so that older 3dsDL releases, which
 // would take the whole full-size file as downloaded, refuse them instead.
 constexpr const char *SplitResumeHeader = "3dsDL-resume 2";
+// Two slots of that, each closed by a save number and a checksum.
+constexpr const char *SlotResumeHeader = "3dsDL-resume 3";
+constexpr const char *CheckKey = "check=";
+constexpr size_t SectorBytes = 512;
 
 std::vector<std::string> lines(const std::string &contents)
 {
@@ -383,16 +388,27 @@ std::string serializeResumeInfo(const ResumeInfo &info)
     return output;
 }
 
-bool parseResumeInfo(const std::string &contents, ResumeInfo &info)
+namespace {
+
+std::string slotChecksum(const std::string &text)
+{
+    char hash[17];
+    std::snprintf(hash, sizeof(hash), "%016llx",
+                  static_cast<unsigned long long>(fnv1a64(text)));
+    return hash;
+}
+
+bool parseResumeLines(const std::string &contents, ResumeInfo &info)
 {
     const std::vector<std::string> all = lines(contents);
     if (all.empty() || (all.front() != ResumeHeader &&
-                        all.front() != SplitResumeHeader)) {
+                        all.front() != SplitResumeHeader &&
+                        all.front() != SlotResumeHeader)) {
         return false;
     }
 
     info = ResumeInfo();
-    info.split = all.front() == SplitResumeHeader;
+    info.split = all.front() != ResumeHeader;
     bool valid = true;
     forEachPair(contents, [&](const std::string &key,
                               const std::string &value) {
@@ -406,6 +422,8 @@ bool parseResumeInfo(const std::string &contents, ResumeInfo &info)
             info.filename = value;
         } else if (key == "total") {
             parseUnsigned(value, info.total);
+        } else if (key == "save") {
+            parseUnsigned(value, info.save);
         } else if (key == "done" && !value.empty()) {
             for (const std::string &range : split(value, ',')) {
                 const std::vector<std::string> ends = split(range, '-');
@@ -421,6 +439,79 @@ bool parseResumeInfo(const std::string &contents, ResumeInfo &info)
         }
     });
     return valid && !info.url.empty();
+}
+
+// The form without slots, which has no checksum to go by.
+bool parseResumeText(const std::string &contents, ResumeInfo &info)
+{
+    return !text::startsWithNoCase(contents, SlotResumeHeader) &&
+           parseResumeLines(contents, info);
+}
+
+bool parseResumeSlot(const std::string &slot, ResumeInfo &info)
+{
+    const size_t check = slot.rfind(std::string("\n") + CheckKey);
+    if (!text::startsWithNoCase(slot, SlotResumeHeader) ||
+        check == std::string::npos) {
+        return false;
+    }
+    const std::string covered = slot.substr(0, check + 1);
+    if (slot.compare(check + 1 + std::strlen(CheckKey), 17,
+                     slotChecksum(covered) + "\n") != 0 ||
+        !parseResumeLines(covered, info)) {
+        return false;
+    }
+    info.slotBytes = slot.size();
+    return true;
+}
+
+} // namespace
+
+uint64_t resumeSlotBytes(const ResumeInfo &info)
+{
+    // Room for 64 more ranges of two 10-digit offsets, then whole sectors.
+    const uint64_t bytes = serializeResumeInfo(info).size() + 64 * 22 + 64;
+    return (bytes + SectorBytes - 1) / SectorBytes * SectorBytes;
+}
+
+std::string serializeResumeSlot(const ResumeInfo &info)
+{
+    const std::string plain = serializeResumeInfo(info);
+    std::string slot = std::string(SlotResumeHeader) +
+                       plain.substr(plain.find('\n')) +
+                       "save=" + std::to_string(info.save) + "\n";
+    slot += CheckKey + slotChecksum(slot) + "\n";
+    if (slot.size() > info.slotBytes) {
+        return "";
+    }
+    slot.resize(static_cast<size_t>(info.slotBytes), '\n');
+    return slot;
+}
+
+uint64_t resumeSlotOffset(const ResumeInfo &info)
+{
+    return info.save % 2 * info.slotBytes;
+}
+
+bool parseResumeInfo(const std::string &contents, ResumeInfo &info)
+{
+    if (parseResumeText(contents, info)) {
+        return true;
+    }
+    if (contents.empty() || contents.size() % (2 * SectorBytes) != 0) {
+        return false;
+    }
+    const size_t half = contents.size() / 2;
+    bool found = false;
+    for (size_t index = 0; index < 2; ++index) {
+        const std::string slot = contents.substr(index * half, half);
+        ResumeInfo read;
+        if (parseResumeSlot(slot, read) && (!found || read.save > info.save)) {
+            info = read;
+            found = true;
+        }
+    }
+    return found;
 }
 
 std::string ifRangeValidator(const ResumeInfo &info)
